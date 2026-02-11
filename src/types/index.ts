@@ -78,6 +78,7 @@ export interface Tool<TParams = unknown, TResult = unknown> {
   description: string;
   schema: z.ZodSchema;
   handler: (params: TParams) => Promise<TResult>;
+  metadata?: Record<string, unknown>;
 }
 
 export interface ToolRegistry {

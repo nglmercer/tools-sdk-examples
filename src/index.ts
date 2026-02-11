@@ -1,52 +1,115 @@
-import { ToolDispatcher } from './utils/tool-dispatcher.ts';
-import { SelfReferenceTool } from './tools/self-reference.ts';
-import { conversationalTool } from './tools/conversational.ts';
-import { selectionTool } from './tools/selection.ts';
-import { classificationTool } from './tools/classification.ts';
-import { languageDetectionTool } from './tools/language-detection.ts';
-import { queueTool } from './tools/queue.ts';
-import { groupManagerTool } from './tools/group-manager.ts';
-import { aiOrchestratorTool } from './tools/ai-orchestrator.ts';
-import { ttsTextEnhancerTool } from './tools/tts-enhancer.ts';
-import { ttsClassifierTool } from './tools/tts-classifier.ts';
-import { textCleanerTool } from './tools/text-cleaner.ts';
+// AI SDK - Main entry point
+// Enhanced with ToolBuilder, ToolRegistry, and ToolDispatcher
 
-// Export all tools
+// Re-export all utilities
+import { z } from 'zod';
+import { ToolBuilder, ToolDecorators, ToolFactory } from './utils/tool-builder.ts';
+import { ToolRegistry, getGlobalRegistry, setGlobalRegistry, createRegistry } from './utils/tool-registry.ts';
+import { ToolImporter, loadTools, importTools, registerTools, createSDKRegistry, preloadTools } from './utils/tool-importer.ts';
+import { ToolDispatcher } from './utils/tool-dispatcher.ts';
+
+// Re-export utilities
 export {
-  conversationalTool,
-  selectionTool,
-  classificationTool,
-  languageDetectionTool,
-  SelfReferenceTool,
-  queueTool,
-  groupManagerTool,
-  aiOrchestratorTool,
-  ttsTextEnhancerTool,
-  ttsClassifierTool,
-  textCleanerTool
+  ToolBuilder,
+  ToolDecorators,
+  ToolFactory,
+  ToolRegistry,
+  getGlobalRegistry,
+  setGlobalRegistry,
+  createRegistry,
+  ToolImporter,
+  loadTools,
+  importTools,
+  registerTools,
+  createSDKRegistry,
+  preloadTools,
+  ToolDispatcher
 };
 
-// Export dispatcher
-export { ToolDispatcher };
+// Re-export types
+export * from './types/index.ts';
 
-// Create and export default instances
-export const toolDispatcher = new ToolDispatcher();
-const toolsForSelfRef = {
-  conversational: conversationalTool,
-  selection: selectionTool,
-  classification: classificationTool,
-  'language-detection': languageDetectionTool
-} as const;
-export const selfReferenceTool = new SelfReferenceTool(toolsForSelfRef as any);
+// Re-export tools (for backwards compatibility and easy access)
+export { conversationalTool } from './tools/conversational.ts';
+export { selectionTool } from './tools/selection.ts';
+export { classificationTool } from './tools/classification.ts';
+export { languageDetectionTool } from './tools/language-detection.ts';
+export { SelfReferenceTool } from './tools/self-reference.ts';
+export { queueTool } from './tools/queue.ts';
+export { groupManagerTool } from './tools/group-manager.ts';
+export { aiOrchestratorTool } from './tools/ai-orchestrator.ts';
+export { ttsTextEnhancerTool } from './tools/tts-enhancer.ts';
+export { ttsClassifierTool } from './tools/tts-classifier.ts';
+export { textCleanerTool } from './tools/text-cleaner.ts';
 
-// Example usage and demo
+/**
+ * Create a new ToolDispatcher with all default tools pre-loaded
+ */
+export async function createDispatcher(): Promise<ToolDispatcher> {
+  const dispatcher = new ToolDispatcher();
+  await dispatcher.loadDefaultTools();
+  return dispatcher;
+}
+
+/**
+ * Create a new ToolRegistry with all default tools
+ */
+export async function createRegistryWithDefaults(): Promise<ToolRegistry> {
+  return createSDKRegistry();
+}
+
+/**
+ * Default dispatcher instance (lazy loaded)
+ */
+let defaultDispatcher: ToolDispatcher | null = null;
+
+export function getDispatcher(): ToolDispatcher {
+  if (!defaultDispatcher) {
+    defaultDispatcher = new ToolDispatcher();
+  }
+  return defaultDispatcher;
+}
+
+/**
+ * Get or create the default dispatcher with all tools loaded
+ */
+export async function getLoadedDispatcher(): Promise<ToolDispatcher> {
+  if (!defaultDispatcher) {
+    defaultDispatcher = await createDispatcher();
+  }
+  return defaultDispatcher;
+}
+
+// Example usage
 async function demo() {
-  console.log('🤖 AI SDK Tools Demo');
-  console.log('====================\n');
-  
-  // Demo conversational tool
-  console.log('1. Testing conversational tool:');
-  const convResult = await toolDispatcher.dispatch({
+  console.log('🤖 AI SDK - Enhanced Tool System Demo');
+  console.log('======================================\n');
+
+  // Create a dispatcher with all default tools
+  const dispatcher = await createDispatcher();
+
+  // List available tools
+  console.log('📋 Available Tools:');
+  console.log(dispatcher.getAvailableTools());
+  console.log('');
+
+  // List tools by category
+  console.log('📁 Tool Categories:');
+  for (const category of dispatcher.getCategories()) {
+    const tools = dispatcher.getToolsByCategory(category);
+    console.log(`  ${category}: ${tools.map(t => t.name).join(', ')}`);
+  }
+  console.log('');
+
+  // Search tools
+  console.log('🔍 Search for "conversation":');
+  const searchResults = dispatcher.searchTools('conversation');
+  console.log(searchResults.map(t => t.name));
+  console.log('');
+
+  // Dispatch a tool
+  console.log('🚀 Testing conversational tool:');
+  const convResult = await dispatcher.dispatch({
     toolName: 'conversational',
     parameters: {
       message: 'Hello, how are you?',
@@ -58,67 +121,10 @@ async function demo() {
   });
   console.log('Result:', convResult);
   console.log('');
-  
-  // Demo language detection tool
-  console.log('2. Testing language detection tool:');
-  const langResult = await toolDispatcher.dispatch({
-    toolName: 'language-detection',
-    parameters: {
-      text: 'Hola, ¿cómo estás?',
-      supportedLanguages: ['en', 'es', 'fr']
-    }
-  });
-  console.log('Result:', langResult);
-  console.log('');
-  
-  // Demo classification tool
-  console.log('3. Testing classification tool:');
-  const classResult = await toolDispatcher.dispatch({
-    toolName: 'classification',
-    parameters: {
-      text: 'I need urgent help with this error',
-      categories: ['urgent', 'question', 'bug', 'feature'],
-      confidenceThreshold: 0.3
-    }
-  });
-  console.log('Result:', classResult);
-  console.log('');
-  
-  // Demo selection tool
-  console.log('4. Testing selection tool:');
-  const selResult = await toolDispatcher.dispatch({
-    toolName: 'selection',
-    parameters: {
-      type: 'map',
-      data: {
-        user1: { name: 'John', age: 30 },
-        user2: { name: 'Jane', age: 25 },
-        user3: { name: 'Bob', age: 35 }
-      },
-      filters: { age: 25 }
-    }
-  });
-  console.log('Result:', selResult);
-  console.log('');
-  
-  // Demo self-reference tool
-  console.log('5. Testing self-reference tool:');
-  const selfRefResult = await toolDispatcher.dispatch({
-    toolName: 'self-reference',
-    parameters: {
-      toolName: 'conversational',
-      parameters: {
-        message: 'This is a nested tool call!',
-        language: 'en'
-      }
-    }
-  });
-  console.log('Result:', selfRefResult);
-  console.log('');
-  
-  // Demo batch processing
-  console.log('6. Testing batch dispatch:');
-  const batchResults = await toolDispatcher.dispatchBatch([
+
+  // Batch dispatch
+  console.log('📦 Batch dispatch:');
+  const batchResults = await dispatcher.dispatchBatch([
     {
       toolName: 'language-detection',
       parameters: { text: 'Hello world' }
@@ -133,7 +139,60 @@ async function demo() {
   ]);
   console.log('Batch results:', batchResults);
   console.log('');
-  
+
+  // Using ToolBuilder to create a custom tool
+  console.log('🛠️ Creating custom tool with ToolBuilder:');
+  dispatcher.createTool<{ name?: string; language?: string }, string>('greeting', (builder) =>
+    builder
+      .name('greeting')
+      .description('Returns a personalized greeting')
+      .schema(
+        z.object({
+          name: z.string().optional(),
+          language: z.string().optional()
+        })
+      )
+      .handler(async (params) => {
+        const name = params.name || 'World';
+        const language = params.language || 'en';
+        const greetings: Record<string, string> = {
+          en: `Hello, ${name}!`,
+          es: `¡Hola, ${name}!`,
+          fr: `Bonjour, ${name}!`,
+          de: `Hallo, ${name}!`
+        };
+        return greetings[language] || greetings.en;
+      })
+      .metadata({ version: '1.0.0', author: 'demo' })
+      .build()
+  );
+
+  const greetingResult = await dispatcher.dispatch({
+    toolName: 'greeting',
+    parameters: { name: 'AI', language: 'es' }
+  });
+  console.log('Greeting result:', greetingResult);
+  console.log('');
+
+  // Event handling
+  console.log('📣 Event handling:');
+  const unsubscribe = dispatcher.on('beforeExecute', (data) => {
+    const { toolName } = data as { toolName: string };
+    console.log(`  → Executing: ${toolName}`);
+  });
+
+  await dispatcher.dispatch({
+    toolName: 'selection',
+    parameters: {
+      type: 'map',
+      data: { a: 1, b: 2 },
+      filters: {}
+    }
+  });
+
+  unsubscribe();
+  console.log('');
+
   console.log('✅ Demo completed successfully!');
 }
 
