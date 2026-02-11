@@ -1,33 +1,34 @@
 import { z } from 'zod';
+import { Group, GroupManagerOptions, GroupManagerResult, FilterCriteria } from '../types/index.ts';
 
 // Group schema
 export const GroupSchema = z.object({
   id: z.string(),
   name: z.string(),
   description: z.string().optional(),
-  criteria: z.record(z.any()).optional(),
-  items: z.array(z.any()).default([]),
-  metadata: z.record(z.any()).optional(),
+  criteria: z.record(z.unknown()).optional(),
+  items: z.array(z.unknown()).default([]),
+  metadata: z.record(z.unknown()).optional(),
   createdAt: z.number(),
   updatedAt: z.number().optional()
 });
 
-export type Group = z.infer<typeof GroupSchema>;
+export type GroupInternal = z.infer<typeof GroupSchema>;
 
 // Group manager input schema
 export const GroupManagerInputSchema = z.object({
   action: z.enum(['create', 'delete', 'add', 'remove', 'classify', 'batch', 'list', 'get', 'update', 'merge', 'split', 'stats']),
   groupId: z.string().optional(),
   groupIds: z.array(z.string()).optional(),
-  items: z.array(z.any()).optional(),
-  item: z.any().optional(),
+  items: z.array(z.unknown()).optional(),
+  item: z.unknown().optional(),
   options: z.object({
     name: z.string().optional(),
     description: z.string().optional(),
-    criteria: z.record(z.any()).optional(),
+    criteria: z.record(z.unknown()).optional(),
     classifyBy: z.string().optional(),
     batchSize: z.number().optional(),
-    metadata: z.record(z.any()).optional(),
+    metadata: z.record(z.unknown()).optional(),
     strategy: z.enum(['equal', 'by-property', 'by-size']).optional(),
     property: z.string().optional(),
     targetSize: z.number().optional()
@@ -39,7 +40,7 @@ export const GroupManagerResultSchema = z.object({
   success: z.boolean(),
   action: z.string(),
   groups: z.array(GroupSchema).optional(),
-  data: z.any().optional(),
+  data: z.unknown().optional(),
   stats: z.object({
     totalGroups: z.number(),
     totalItems: z.number(),
@@ -49,17 +50,17 @@ export const GroupManagerResultSchema = z.object({
 });
 
 export type GroupManagerInput = z.infer<typeof GroupManagerInputSchema>;
-export type GroupManagerResult = z.infer<typeof GroupManagerResultSchema>;
+export type GroupManagerResultInternal = z.infer<typeof GroupManagerResultSchema>;
 
 // In-memory group storage
 class GroupStorage {
-  private groups: Map<string, Group> = new Map();
+  private groups: Map<string, GroupInternal> = new Map();
   
-  add(group: Group): void {
+  add(group: GroupInternal): void {
     this.groups.set(group.id, group);
   }
   
-  get(id: string): Group | undefined {
+  get(id: string): GroupInternal | undefined {
     return this.groups.get(id);
   }
   
@@ -67,11 +68,11 @@ class GroupStorage {
     return this.groups.delete(id);
   }
   
-  getAll(): Group[] {
+  getAll(): GroupInternal[] {
     return Array.from(this.groups.values());
   }
   
-  getStats() {
+  getStats(): GroupManagerResultInternal['stats'] {
     const groups = this.getAll();
     const groupsBySize: Record<string, number> = {};
     
@@ -106,7 +107,7 @@ export const groupManagerTool = {
   name: 'group-manager',
   description: 'Manages groups for organizing and classifying items. Supports creating groups, adding/removing items, batch classification, and group operations.',
   schema: GroupManagerInputSchema,
-  handler: async (input: GroupManagerInput): Promise<GroupManagerResult> => {
+  handler: async (input: GroupManagerInput): Promise<GroupManagerResultInternal> => {
     const { action, groupId, groupIds, items, item, options = {} } = input;
     
     switch (action) {
@@ -157,7 +158,7 @@ export const groupManagerTool = {
 };
 
 // Handle create action
-function handleCreate(options: GroupManagerInput['options']): GroupManagerResult {
+function handleCreate(options: GroupManagerInput['options']): GroupManagerResultInternal {
   if (!options?.name) {
     return {
       success: false,
@@ -166,7 +167,7 @@ function handleCreate(options: GroupManagerInput['options']): GroupManagerResult
     };
   }
   
-  const group: Group = {
+  const group: GroupInternal = {
     id: generateId(),
     name: options.name,
     description: options.description,
@@ -190,7 +191,7 @@ function handleCreate(options: GroupManagerInput['options']): GroupManagerResult
 }
 
 // Handle delete action
-function handleDelete(groupId?: string): GroupManagerResult {
+function handleDelete(groupId?: string): GroupManagerResultInternal {
   if (!groupId) {
     return {
       success: false,
@@ -222,7 +223,7 @@ function handleDelete(groupId?: string): GroupManagerResult {
 }
 
 // Handle add items action
-function handleAdd(groupId?: string, items: any[] = []): GroupManagerResult {
+function handleAdd(groupId?: string, items: unknown[] = []): GroupManagerResultInternal {
   if (!groupId) {
     return {
       success: false,
@@ -256,7 +257,7 @@ function handleAdd(groupId?: string, items: any[] = []): GroupManagerResult {
 }
 
 // Handle remove items action
-function handleRemove(groupId?: string, items: any[] = []): GroupManagerResult {
+function handleRemove(groupId?: string, items: unknown[] = []): GroupManagerResultInternal {
   if (!groupId) {
     return {
       success: false,
@@ -278,10 +279,24 @@ function handleRemove(groupId?: string, items: any[] = []): GroupManagerResult {
   // Simple removal by reference or by matching properties
   const initialLength = group.items.length;
   group.items = group.items.filter(existingItem => 
-    !items.some(itemToRemove => 
-      JSON.stringify(existingItem) === JSON.stringify(itemToRemove) ||
-      (existingItem.id && itemToRemove.id && existingItem.id === itemToRemove.id)
-    )
+    !items.some(itemToRemove => {
+      // Check if items are exactly equal (by reference or by JSON)
+      if (JSON.stringify(existingItem) === JSON.stringify(itemToRemove)) {
+        return true;
+      }
+      
+      // Check if both have an 'id' property and they match
+      const existingRecord = existingItem as Record<string, unknown>;
+      const removeRecord = itemToRemove as Record<string, unknown>;
+      
+      if (existingRecord.id !== undefined && removeRecord.id !== undefined) {
+        const existingId = existingRecord.id;
+        const removeId = removeRecord.id;
+        return String(existingId) === String(removeId);
+      }
+      
+      return false;
+    })
   );
   group.updatedAt = Date.now();
   
@@ -299,7 +314,7 @@ function handleRemove(groupId?: string, items: any[] = []): GroupManagerResult {
 }
 
 // Handle classify action - classify items into existing groups based on criteria
-function handleClassify(items: any[], options: GroupManagerInput['options']): GroupManagerResult {
+function handleClassify(items: unknown[], options: GroupManagerInput['options']): GroupManagerResultInternal {
   if (items.length === 0) {
     return {
       success: false,
@@ -310,18 +325,20 @@ function handleClassify(items: any[], options: GroupManagerInput['options']): Gr
   
   const classifyBy = options?.classifyBy || 'type';
   const groups = groupStorage.getAll();
-  const classificationResults: Record<string, any[]> = {};
-  const unclassified: any[] = [];
+  const classificationResults: Record<string, unknown[]> = {};
+  const unclassified: unknown[] = [];
   
   for (const item of items) {
-    const itemValue = item[classifyBy];
+    const itemObj = item as Record<string, unknown>;
+    const itemValue = itemObj[classifyBy];
     let classified = false;
     
     // Find matching group
     for (const group of groups) {
       if (group.criteria && group.criteria[classifyBy]) {
-        if (Array.isArray(group.criteria[classifyBy])) {
-          if (group.criteria[classifyBy].includes(itemValue)) {
+        const criteriaValue = group.criteria[classifyBy];
+        if (Array.isArray(criteriaValue)) {
+          if (criteriaValue.includes(itemValue)) {
             group.items.push(item);
             group.updatedAt = Date.now();
             
@@ -332,7 +349,7 @@ function handleClassify(items: any[], options: GroupManagerInput['options']): Gr
             classified = true;
             break;
           }
-        } else if (group.criteria[classifyBy] === itemValue) {
+        } else if (criteriaValue === itemValue) {
           group.items.push(item);
           group.updatedAt = Date.now();
           
@@ -365,7 +382,7 @@ function handleClassify(items: any[], options: GroupManagerInput['options']): Gr
 }
 
 // Handle batch action - create groups and distribute items
-function handleBatch(items: any[], options: GroupManagerInput['options']): GroupManagerResult {
+function handleBatch(items: unknown[], options: GroupManagerInput['options']): GroupManagerResultInternal {
   if (items.length === 0) {
     return {
       success: false,
@@ -377,7 +394,7 @@ function handleBatch(items: any[], options: GroupManagerInput['options']): Group
   const strategy = options?.strategy || 'equal';
   const batchSize = options?.batchSize || 10;
   const property = options?.property;
-  const createdGroups: Group[] = [];
+  const createdGroups: GroupInternal[] = [];
   
   if (strategy === 'equal') {
     // Distribute items equally across batches
@@ -385,7 +402,7 @@ function handleBatch(items: any[], options: GroupManagerInput['options']): Group
     
     for (let i = 0; i < batchCount; i++) {
       const batchItems = items.slice(i * batchSize, (i + 1) * batchSize);
-      const group: Group = {
+      const group: GroupInternal = {
         id: generateId(),
         name: `Batch ${i + 1}`,
         description: `Auto-created batch ${i + 1} of ${batchCount}`,
@@ -398,10 +415,11 @@ function handleBatch(items: any[], options: GroupManagerInput['options']): Group
     }
   } else if (strategy === 'by-property' && property) {
     // Group items by a property value
-    const grouped: Record<string, any[]> = {};
+    const grouped: Record<string, unknown[]> = {};
     
     for (const item of items) {
-      const value = String(item[property] || 'unknown');
+      const itemObj = item as Record<string, unknown>;
+      const value = String(itemObj[property] || 'unknown');
       if (!grouped[value]) {
         grouped[value] = [];
       }
@@ -409,7 +427,7 @@ function handleBatch(items: any[], options: GroupManagerInput['options']): Group
     }
     
     for (const [value, groupItems] of Object.entries(grouped)) {
-      const group: Group = {
+      const group: GroupInternal = {
         id: generateId(),
         name: `${property}: ${value}`,
         description: `Items with ${property} = ${value}`,
@@ -428,7 +446,7 @@ function handleBatch(items: any[], options: GroupManagerInput['options']): Group
     
     for (let i = 0; i < groupCount; i++) {
       const groupItems = items.slice(i * targetSize, (i + 1) * targetSize);
-      const group: Group = {
+      const group: GroupInternal = {
         id: generateId(),
         name: `Size Group ${i + 1}`,
         description: `Group with target size ${targetSize}`,
@@ -454,7 +472,7 @@ function handleBatch(items: any[], options: GroupManagerInput['options']): Group
 }
 
 // Handle list action
-function handleList(options?: GroupManagerInput['options']): GroupManagerResult {
+function handleList(options?: GroupManagerInput['options']): GroupManagerResultInternal {
   let groups = groupStorage.getAll();
   
   // Filter by criteria if provided
@@ -476,7 +494,7 @@ function handleList(options?: GroupManagerInput['options']): GroupManagerResult 
 }
 
 // Handle get action
-function handleGet(groupId?: string): GroupManagerResult {
+function handleGet(groupId?: string): GroupManagerResultInternal {
   if (!groupId) {
     return {
       success: false,
@@ -504,7 +522,7 @@ function handleGet(groupId?: string): GroupManagerResult {
 }
 
 // Handle update action
-function handleUpdate(groupId?: string, options?: GroupManagerInput['options']): GroupManagerResult {
+function handleUpdate(groupId?: string, options?: GroupManagerInput['options']): GroupManagerResultInternal {
   if (!groupId) {
     return {
       success: false,
@@ -540,7 +558,7 @@ function handleUpdate(groupId?: string, options?: GroupManagerInput['options']):
 }
 
 // Handle merge action
-function handleMerge(groupIds: string[], options?: GroupManagerInput['options']): GroupManagerResult {
+function handleMerge(groupIds: string[], options?: GroupManagerInput['options']): GroupManagerResultInternal {
   if (groupIds.length < 2) {
     return {
       success: false,
@@ -549,8 +567,8 @@ function handleMerge(groupIds: string[], options?: GroupManagerInput['options'])
     };
   }
   
-  const groups: Group[] = [];
-  const allItems: any[] = [];
+  const groups: GroupInternal[] = [];
+  const allItems: unknown[] = [];
   
   for (const id of groupIds) {
     const group = groupStorage.get(id);
@@ -566,7 +584,7 @@ function handleMerge(groupIds: string[], options?: GroupManagerInput['options'])
   }
   
   // Create merged group
-  const mergedGroup: Group = {
+  const mergedGroup: GroupInternal = {
     id: generateId(),
     name: options?.name || `Merged: ${groups.map(g => g.name).join(' + ')}`,
     description: options?.description || `Merged from ${groups.length} groups`,
@@ -593,7 +611,7 @@ function handleMerge(groupIds: string[], options?: GroupManagerInput['options'])
 }
 
 // Handle split action
-function handleSplit(groupId?: string, options?: GroupManagerInput['options']): GroupManagerResult {
+function handleSplit(groupId?: string, options?: GroupManagerInput['options']): GroupManagerResultInternal {
   if (!groupId) {
     return {
       success: false,
@@ -613,11 +631,11 @@ function handleSplit(groupId?: string, options?: GroupManagerInput['options']): 
   }
   
   const batchSize = options?.batchSize || options?.targetSize || Math.ceil(group.items.length / 2);
-  const splitGroups: Group[] = [];
+  const splitGroups: GroupInternal[] = [];
   
   for (let i = 0; i < group.items.length; i += batchSize) {
     const batchItems = group.items.slice(i, i + batchSize);
-    const newGroup: Group = {
+    const newGroup: GroupInternal = {
       id: generateId(),
       name: `${group.name} (Part ${Math.floor(i / batchSize) + 1})`,
       description: `Split from '${group.name}'`,
@@ -645,7 +663,7 @@ function handleSplit(groupId?: string, options?: GroupManagerInput['options']): 
 }
 
 // Handle stats action
-function handleStats(): GroupManagerResult {
+function handleStats(): GroupManagerResultInternal {
   return {
     success: true,
     action: 'stats',

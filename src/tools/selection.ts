@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { SelectionInputSchema } from '../types/index.ts';
+import { SelectionInputSchema, SelectionResult, SelectionAlternative, FilterCriteria } from '../types/index.ts';
 
 // Selection tool schemas
 export const SelectionInputSchemaExtended = SelectionInputSchema.extend({
@@ -8,24 +8,24 @@ export const SelectionInputSchemaExtended = SelectionInputSchema.extend({
 });
 
 export const SelectionResultSchema = z.object({
-  selectedItem: z.any(),
+  selectedItem: z.unknown(),
   confidence: z.number(),
   alternatives: z.array(z.object({
-    item: z.any(),
+    item: z.unknown(),
     confidence: z.number()
   })).optional(),
   reasoning: z.string().optional()
 });
 
 export type SelectionInput = z.infer<typeof SelectionInputSchemaExtended>;
-export type SelectionResult = z.infer<typeof SelectionResultSchema>;
+export type SelectionResultInternal = z.infer<typeof SelectionResultSchema>;
 
 // Selection tool implementation
 export const selectionTool = {
   name: 'selection',
   description: 'Selects items from maps, histories, or function outputs based on criteria and filters',
   schema: SelectionInputSchemaExtended,
-  handler: async (input: SelectionInput): Promise<SelectionResult> => {
+  handler: async (input: SelectionInput): Promise<SelectionResultInternal> => {
     const { type, data, filters, priority, timeout } = input;
     
     // Simulate processing timeout
@@ -33,19 +33,19 @@ export const selectionTool = {
       await new Promise(resolve => setTimeout(resolve, timeout));
     }
     
-    let selectedItem: any;
+    let selectedItem: unknown;
     let confidence: number;
     let reasoning: string;
     
     switch (type) {
       case 'map':
-        selectedItem = selectFromMap(data, filters);
+        selectedItem = selectFromMap(data as Record<string, unknown>, filters);
         confidence = calculateMapConfidence(selectedItem, filters);
         reasoning = `Selected from map with confidence ${confidence}`;
         break;
         
       case 'history':
-        selectedItem = selectFromHistory(data, filters);
+        selectedItem = selectFromHistory(data as unknown[], filters);
         confidence = calculateHistoryConfidence(selectedItem, filters);
         reasoning = `Selected from history with confidence ${confidence}`;
         break;
@@ -73,7 +73,7 @@ export const selectionTool = {
 };
 
 // Helper functions for different selection types
-function selectFromMap(data: any, filters?: any): any {
+function selectFromMap(data: Record<string, unknown>, filters?: FilterCriteria): unknown {
   if (!data || typeof data !== 'object') {
     throw new Error('Map data must be an object');
   }
@@ -81,7 +81,7 @@ function selectFromMap(data: any, filters?: any): any {
   // Simple selection logic - in real implementation, this would be more sophisticated
   const entries = Object.entries(data);
   if (entries.length === 0) {
-    return null;
+    throw new Error('Map data is empty');
   }
   
   // Apply filters if provided
@@ -98,13 +98,13 @@ function selectFromMap(data: any, filters?: any): any {
   return filteredEntries.length > 0 ? filteredEntries[0][1] : entries[0][1];
 }
 
-function selectFromHistory(data: any[], filters?: any): any {
+function selectFromHistory(data: unknown[], filters?: FilterCriteria): unknown {
   if (!Array.isArray(data)) {
     throw new Error('History data must be an array');
   }
   
   if (data.length === 0) {
-    return null;
+    throw new Error('History data is empty');
   }
   
   // Apply filters if provided
@@ -112,7 +112,7 @@ function selectFromHistory(data: any[], filters?: any): any {
   if (filters) {
     filteredData = data.filter(item => {
       return Object.entries(filters).every(([filterKey, filterValue]) => {
-        return item[filterKey] === filterValue;
+        return (item as Record<string, unknown>)[filterKey] === filterValue;
       });
     });
   }
@@ -121,10 +121,10 @@ function selectFromHistory(data: any[], filters?: any): any {
   return filteredData.length > 0 ? filteredData[filteredData.length - 1] : data[data.length - 1];
 }
 
-function selectFromFunctionOutput(data: any, filters?: any): any {
+function selectFromFunctionOutput(data: unknown, _filters?: FilterCriteria): unknown {
   // For function outputs, we assume the data is the result
   // and apply filters to determine the best result
-  if (typeof data !== 'object') {
+  if (typeof data !== 'object' && typeof data !== 'function') {
     return data;
   }
   
@@ -134,7 +134,7 @@ function selectFromFunctionOutput(data: any, filters?: any): any {
 }
 
 // Confidence calculation helpers
-function calculateMapConfidence(item: any, filters?: any): number {
+function calculateMapConfidence(_item: unknown, filters?: FilterCriteria): number {
   let confidence = 0.5; // Base confidence
   
   if (filters) {
@@ -146,7 +146,7 @@ function calculateMapConfidence(item: any, filters?: any): number {
   return Math.min(confidence, 1.0);
 }
 
-function calculateHistoryConfidence(item: any, filters?: any): number {
+function calculateHistoryConfidence(_item: unknown, filters?: FilterCriteria): number {
   let confidence = 0.6; // Base confidence for history
   
   if (filters) {
@@ -157,7 +157,7 @@ function calculateHistoryConfidence(item: any, filters?: any): number {
   return Math.min(confidence, 1.0);
 }
 
-function calculateFunctionConfidence(item: any, filters?: any): number {
+function calculateFunctionConfidence(_item: unknown, filters?: FilterCriteria): number {
   let confidence = 0.7; // Base confidence for function output
   
   if (filters) {
@@ -169,8 +169,8 @@ function calculateFunctionConfidence(item: any, filters?: any): number {
 }
 
 // Alternative generation
-function generateAlternatives(data: any, filters?: any, selectedItem?: any): any[] {
-  const alternatives = [];
+function generateAlternatives(data: unknown, _filters?: FilterCriteria, selectedItem?: unknown): SelectionAlternative<unknown>[] {
+  const alternatives: SelectionAlternative<unknown>[] = [];
   
   // Generate 2-3 alternatives based on the data
   if (Array.isArray(data)) {
@@ -182,16 +182,17 @@ function generateAlternatives(data: any, filters?: any, selectedItem?: any): any
         confidence: 0.4 - (i * 0.1) // Decreasing confidence: 0.4, 0.3
       });
     }
-  } else if (typeof data === 'object') {
+  } else if (typeof data === 'object' && data !== null) {
     // For objects, find other properties
-    const keys = Object.keys(data);
-    const selectedKey = Object.keys(data).find(key => data[key] === selectedItem);
+    const obj = data as Record<string, unknown>;
+    const keys = Object.keys(obj);
+    const selectedKey = Object.keys(obj).find(key => obj[key] === selectedItem);
     
     if (selectedKey) {
       const otherKeys = keys.filter(key => key !== selectedKey);
       for (let i = 0; i < Math.min(2, otherKeys.length); i++) {
         alternatives.push({
-          item: data[otherKeys[i]],
+          item: obj[otherKeys[i]],
           confidence: 0.4 - (i * 0.1) // Decreasing confidence: 0.4, 0.3
         });
       }

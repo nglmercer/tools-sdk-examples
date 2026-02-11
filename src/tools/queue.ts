@@ -1,40 +1,37 @@
 import { z } from 'zod';
-
-// Queue item status
-export const QueueItemStatus = z.enum(['pending', 'processing', 'completed', 'failed', 'cancelled']);
-export type QueueItemStatusType = z.infer<typeof QueueItemStatus>;
+import { QueueItem, QueueOptions, QueueStats, QueueItemStatusType, QueueItemStatus } from '../types/index.ts';
 
 // Queue item schema
 export const QueueItemSchema = z.object({
   id: z.string(),
-  data: z.any(),
+  data: z.unknown(),
   priority: z.number().default(0),
   status: QueueItemStatus.default('pending'),
   group: z.string().optional(),
   createdAt: z.number(),
   startedAt: z.number().optional(),
   completedAt: z.number().optional(),
-  result: z.any().optional(),
+  result: z.unknown().optional(),
   error: z.string().optional(),
   retries: z.number().default(0),
   maxRetries: z.number().default(3),
-  metadata: z.record(z.any()).optional()
+  metadata: z.record(z.unknown()).optional()
 });
 
-export type QueueItem = z.infer<typeof QueueItemSchema>;
+export type QueueItemInternal = z.infer<typeof QueueItemSchema>;
 
 // Queue input schema
 export const QueueInputSchema = z.object({
   action: z.enum(['enqueue', 'dequeue', 'peek', 'status', 'process', 'cancel', 'retry', 'clear', 'stats', 'list']),
-  items: z.array(z.any()).optional(),
+  items: z.array(z.unknown()).optional(),
   itemId: z.string().optional(),
   options: z.object({
     priority: z.number().optional(),
     group: z.string().optional(),
     maxRetries: z.number().optional(),
     batchSize: z.number().optional(),
-    filter: z.record(z.any()).optional(),
-    metadata: z.record(z.any()).optional()
+    filter: z.record(z.unknown()).optional(),
+    metadata: z.record(z.unknown()).optional()
   }).optional()
 });
 
@@ -42,7 +39,7 @@ export const QueueInputSchema = z.object({
 export const QueueResultSchema = z.object({
   success: z.boolean(),
   action: z.string(),
-  data: z.any().optional(),
+  data: z.unknown().optional(),
   items: z.array(QueueItemSchema).optional(),
   stats: z.object({
     total: z.number(),
@@ -60,14 +57,14 @@ export type QueueResult = z.infer<typeof QueueResultSchema>;
 
 // In-memory queue storage
 class QueueStorage {
-  private items: Map<string, QueueItem> = new Map();
+  private items: Map<string, QueueItemInternal> = new Map();
   private processing: Set<string> = new Set();
   
-  add(item: QueueItem): void {
+  add(item: QueueItemInternal): void {
     this.items.set(item.id, item);
   }
   
-  get(id: string): QueueItem | undefined {
+  get(id: string): QueueItemInternal | undefined {
     return this.items.get(id);
   }
   
@@ -75,19 +72,19 @@ class QueueStorage {
     return this.items.delete(id);
   }
   
-  getAll(): QueueItem[] {
+  getAll(): QueueItemInternal[] {
     return Array.from(this.items.values());
   }
   
-  getByStatus(status: QueueItemStatusType): QueueItem[] {
+  getByStatus(status: QueueItemStatusType): QueueItemInternal[] {
     return this.getAll().filter(item => item.status === status);
   }
   
-  getByGroup(group: string): QueueItem[] {
+  getByGroup(group: string): QueueItemInternal[] {
     return this.getAll().filter(item => item.group === group);
   }
   
-  getPendingSorted(): QueueItem[] {
+  getPendingSorted(): QueueItemInternal[] {
     return this.getByStatus('pending')
       .sort((a, b) => b.priority - a.priority); // Higher priority first
   }
@@ -105,7 +102,7 @@ class QueueStorage {
     this.processing.clear();
   }
   
-  getStats() {
+  getStats(): QueueStats {
     const items = this.getAll();
     return {
       total: items.length,
@@ -176,11 +173,11 @@ export const queueTool = {
 };
 
 // Handle enqueue action
-function handleEnqueue(items: any[], options: QueueInput['options']): QueueResult {
-  const enqueuedItems: QueueItem[] = [];
+function handleEnqueue(items: unknown[], options: QueueInput['options']): QueueResult {
+  const enqueuedItems: QueueItemInternal[] = [];
   
   for (const data of items) {
-    const item: QueueItem = {
+    const item: QueueItemInternal = {
       id: generateId(),
       data,
       priority: options?.priority || 0,
@@ -424,7 +421,7 @@ function handleRetry(itemId?: string): QueueResult {
     };
   }
   
-  item.status = 'pending';
+  item.status = 'pending' as QueueItemStatusType;
   item.retries += 1;
   item.startedAt = undefined;
   item.error = undefined;
@@ -521,11 +518,11 @@ function handleList(options?: QueueInput['options']): QueueResult {
 }
 
 // Export additional functions for external use
-export function markItemFailed(itemId: string, error: string): QueueItem | null {
+export function markItemFailed(itemId: string, error: string): QueueItemInternal | null {
   const item = queueStorage.get(itemId);
   if (!item) return null;
   
-  item.status = 'failed';
+  item.status = 'failed' as QueueItemStatusType;
   item.error = error;
   item.completedAt = Date.now();
   queueStorage.clearProcessing(itemId);

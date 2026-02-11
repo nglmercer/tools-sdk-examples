@@ -315,8 +315,16 @@ async function processComment(
         }
       });
 
-      const response = conversationResult.result?.response || 
+      // Extract response and structured data
+      const structuredData = conversationResult.result?.structured;
+      const response = structuredData?.cleanText || 
+        conversationResult.result?.response ||
         `I understand you're asking about: "${analyzedComment.content}". How can I help you with this?`;
+      
+      const detectedLang = structuredData?.lang || 'unknown';
+      
+      // Log structured response for TTS
+      console.log(`   🔊 TTS Data: lang="${detectedLang}", cleanText="${response.substring(0, 60)}..."`);
       
       // Update context
       state.context.messages.push({

@@ -1,11 +1,11 @@
 import { z } from 'zod';
-import { ToolCallSchema, SelfReferenceResultSchema } from '../types/index.ts';
+import { ToolCallSchema, SelfReferenceResultSchema, Tool, ToolRegistry, VariableRecord } from '../types/index.ts';
 
 // Self-reference tool schemas
 export const SelfReferenceInputSchema = z.object({
   toolName: z.string(),
-  parameters: z.record(z.any()),
-  context: z.any().optional(),
+  parameters: z.record(z.unknown()),
+  context: z.record(z.unknown()).optional(),
   timeout: z.number().optional(),
   retryCount: z.number().optional()
 });
@@ -19,16 +19,6 @@ export const SelfReferenceResultSchemaExtended = SelfReferenceResultSchema.exten
 export type SelfReferenceInput = z.infer<typeof SelfReferenceInputSchema>;
 export type SelfReferenceResult = z.infer<typeof SelfReferenceResultSchemaExtended>;
 
-// Tool registry interface
-export interface ToolRegistry {
-  [key: string]: {
-    name: string;
-    description: string;
-    schema: z.ZodSchema;
-    handler: (params: any) => Promise<any>;
-  };
-}
-
 // Self-reference tool implementation
 export class SelfReferenceTool {
   private toolRegistry: ToolRegistry = {};
@@ -38,8 +28,8 @@ export class SelfReferenceTool {
   }
   
   // Register a tool
-  registerTool(name: string, tool: any): void {
-    this.toolRegistry[name] = tool;
+  registerTool<TParams = unknown, TResult = unknown>(name: string, tool: Tool<TParams, TResult>): void {
+    this.toolRegistry[name] = tool as Tool<unknown, unknown>;
   }
   
   // Get all registered tools
@@ -125,12 +115,12 @@ export class SelfReferenceTool {
   }
   
   // Create the tool definition for registration
-  createToolDefinition() {
+  createToolDefinition(): Tool<SelfReferenceInput, SelfReferenceResult> {
     return {
       name: 'self-reference',
       description: 'Calls other registered tools with parameter validation and error handling',
       schema: SelfReferenceInputSchema,
-      handler: this.handle.bind(this)
+      handler: this.handle.bind(this) as (params: SelfReferenceInput) => Promise<SelfReferenceResult>
     };
   }
 }

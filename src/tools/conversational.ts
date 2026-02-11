@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { MessageSchema, ConversationContextSchema } from '../types/index.ts';
+import { Message, ConversationContext, StructuredResponse, ConversationContextSchema, MessageSchema } from '../types/index.ts';
 import { createLongCat } from '../providers/longcat.ts';
 import { envConfig } from '../utils/env-loader.ts';
 import { generateText } from 'ai';
@@ -14,6 +14,10 @@ export const ConversationalInputSchema = z.object({
 
 export const ConversationalResponseSchema = z.object({
   response: z.string(),
+  structured: z.object({
+    lang: z.string(),
+    cleanText: z.string()
+  }),
   updatedContext: z.object({
     messages: z.array(MessageSchema),
     maxHistory: z.number().optional(),
@@ -48,15 +52,16 @@ export const conversationalTool = {
     // Use LongCat API if available
     if (longcat) {
       try {
-        const response = await callLongCatAPI(input.message, input.context, input.language);
+        const structured = await callLongCatAPI(input.message, input.context, input.language);
         
         // Update conversation context
-        const updatedContext = updateConversationContext(input.message, response, input.context);
+        const updatedContext = updateConversationContext(input.message, structured.cleanText, input.context);
         
         const processingTime = Date.now() - startTime;
         
         return {
-          response,
+          response: structured.cleanText,
+          structured,
           updatedContext,
           metadata: {
             processingTime
@@ -69,15 +74,16 @@ export const conversationalTool = {
     }
     
     // Fallback: Simulate AI processing
-    const response = await simulateAIResponse(input.message, input.context, input.language);
+    const structured = await simulateAIResponse(input.message, input.context, input.language);
     
     // Update conversation context
-    const updatedContext = updateConversationContext(input.message, response, input.context);
+    const updatedContext = updateConversationContext(input.message, structured.cleanText, input.context);
     
     const processingTime = Date.now() - startTime;
     
     return {
-      response,
+      response: structured.cleanText,
+      structured,
       updatedContext,
       metadata: {
         processingTime
@@ -89,22 +95,28 @@ export const conversationalTool = {
 // Call LongCat API for conversational response
 async function callLongCatAPI(
   message: string,
-  context?: any,
+  context?: ConversationContext,
   language?: string
-): Promise<string> {
+): Promise<StructuredResponse> {
   if (!longcat) {
     throw new Error('LongCat client not initialized');
   }
 
   // Build conversation history
-  const systemPrompt = `You are a helpful assistant. ${language ? `Respond in ${language} language.` : ''}`;
-  
-  const messages: Array<{ role: 'user' | 'assistant'; content: string }> = [];
+  const systemPrompt = `You are a friendly, helpful assistant with a warm personality. 
+
+Your response will be processed for text-to-speech (TTS), so:
+- Use plain paragraphs, minimal bullet points
+- Keep it conversational and natural
+- Be concise but complete, under 250 words
+- Avoid excessive emojis or special formatting`;
+
+  const messages: Array<{ role: 'user' | 'assistant' | 'system'; content: string }> = [];
   
   if (context?.messages) {
-    for (const msg of context.messages.slice(-10)) { // Last 10 messages
+    for (const msg of context.messages.slice(-6)) {
       messages.push({
-        role: msg.role as 'user' | 'assistant',
+        role: msg.role,
         content: msg.content
       });
     }
@@ -117,61 +129,95 @@ async function callLongCatAPI(
   const result = await generateText({
     model: longcat.model(longcat.defaultModel),
     system: systemPrompt,
-    messages: messages as any,
-    maxTokens: 500,
-    temperature: 0.7,
+    messages,
+    maxTokens: 400,
+    temperature: 0.8,
   });
 
-  // Extract response text
-  return result.text;
+  // Parse the structured response
+  const parsed = parseStructuredResponse(result.text);
+  
+  if (parsed) {
+    return parsed;
+  }
+  
+  // Fallback: return the text as-is
+  return {
+    lang: language || 'en',
+    cleanText: result.text
+  };
+}
+
+// Parse the structured response from AI
+function parseStructuredResponse(text: string): StructuredResponse | null {
+  // Try to find JSON at the end
+  const jsonMatch = text.match(/\{["']lang["']:\s*["']?([^"'\}]+)["']?\s*,\s*["']cleanText["']:\s*["']([^"']+)["']\}/);
+  
+  if (jsonMatch) {
+    return {
+      lang: jsonMatch[1].trim(),
+      cleanText: jsonMatch[2].trim()
+    };
+  }
+  
+  // Try alternative formats
+  const altMatch = text.match(/\{"lang":\s*"([^"]+)",\s*"cleanText":\s*"([^"]+)"\}/);
+  if (altMatch) {
+    return {
+      lang: altMatch[1].trim(),
+      cleanText: altMatch[2].trim()
+    };
+  }
+  
+  return null;
 }
 
 // Helper function to simulate AI response
 async function simulateAIResponse(
   message: string, 
-  context?: any, 
+  context?: ConversationContext, 
   language?: string
-): Promise<string> {
-  // In a real implementation, this would call an AI provider
-  // For now, we'll simulate a response based on the message
-  
-  const responses = {
-    'hello': 'Hello! How can I help you today?',
-    'help': 'I can assist you with various tasks. What would you like to know?',
-    'bye': 'Goodbye! Have a great day!',
-    'default': `I understand you said: "${message}". How can I help you with this?`
-  };
-  
+): Promise<StructuredResponse> {
   const lowerMessage = message.toLowerCase();
-  for (const [key, response] of Object.entries(responses)) {
-    if (lowerMessage.includes(key)) {
-      return response;
-    }
+  
+  let cleanText: string;
+  
+  if (lowerMessage.includes('hello') || lowerMessage.includes('hi') || lowerMessage.includes('hey')) {
+    cleanText = "Hey there! How can I help you today?";
+  } else if (lowerMessage.includes('help') || lowerMessage.includes('support')) {
+    cleanText = "I'm here to help! What do you need assistance with?";
+  } else if (lowerMessage.includes('thank') || lowerMessage.includes('thanks')) {
+    cleanText = "You're welcome! Happy to help. Is there anything else I can do for you?";
+  } else {
+    cleanText = `I understand you're saying: "${message}". How can I assist you with this?`;
   }
   
-  return responses.default;
+  return {
+    lang: language || 'en',
+    cleanText
+  };
 }
 
 // Helper function to update conversation context
 function updateConversationContext(
   userMessage: string,
   assistantResponse: string,
-  context?: any
-): any {
+  context?: ConversationContext
+): ConversationContext {
   const messages = context?.messages || [];
   const maxHistory = context?.maxHistory || 10;
   
-  const newMessages = [
+  const newMessages: Message[] = [
     ...messages,
     {
       id: `msg_${Date.now()}`,
-      role: 'user' as const,
+      role: 'user',
       content: userMessage,
       timestamp: Date.now()
     },
     {
       id: `msg_${Date.now() + 1}`,
-      role: 'assistant' as const,
+      role: 'assistant',
       content: assistantResponse,
       timestamp: Date.now() + 1
     }

@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { ToolRegistry } from '../tools/self-reference.ts';
+import { Tool, ToolRegistry, DispatchInput, DispatchResult, VariableRecord } from '../types/index.ts';
 import { conversationalTool } from '../tools/conversational.ts';
 import { selectionTool } from '../tools/selection.ts';
 import { classificationTool } from '../tools/classification.ts';
@@ -8,35 +8,6 @@ import { SelfReferenceTool } from '../tools/self-reference.ts';
 import { queueTool } from '../tools/queue.ts';
 import { groupManagerTool } from '../tools/group-manager.ts';
 import { aiOrchestratorTool, setGlobalToolRegistry } from '../tools/ai-orchestrator.ts';
-
-// Tool dispatcher schemas
-export const DispatchInputSchema = z.object({
-  toolName: z.string(),
-  parameters: z.record(z.any()),
-  context: z.any().optional(),
-  options: z.object({
-    timeout: z.number().optional(),
-    retryCount: z.number().optional(),
-    validateSchema: z.boolean().optional(),
-    logExecution: z.boolean().optional()
-  }).optional()
-});
-
-export const DispatchResultSchema = z.object({
-  success: z.boolean(),
-  result: z.any().optional(),
-  error: z.string().optional(),
-  toolName: z.string(),
-  executionTime: z.number(),
-  metadata: z.object({
-    schemaValidated: z.boolean().optional(),
-    retryAttempts: z.number().optional(),
-    logs: z.array(z.string()).optional()
-  }).optional()
-});
-
-export type DispatchInput = z.infer<typeof DispatchInputSchema>;
-export type DispatchResult = z.infer<typeof DispatchResultSchema>;
 
 // Tool dispatcher implementation
 export class ToolDispatcher {
@@ -55,24 +26,24 @@ export class ToolDispatcher {
   
   private registerDefaultTools(): void {
     // Register all available tools
-    this.toolRegistry['conversational'] = conversationalTool;
-    this.toolRegistry['selection'] = selectionTool;
-    this.toolRegistry['classification'] = classificationTool;
-    this.toolRegistry['language-detection'] = languageDetectionTool;
-    this.toolRegistry['queue'] = queueTool;
-    this.toolRegistry['group-manager'] = groupManagerTool;
-    this.toolRegistry['ai-orchestrator'] = aiOrchestratorTool;
+    this.toolRegistry['conversational'] = conversationalTool as Tool;
+    this.toolRegistry['selection'] = selectionTool as Tool;
+    this.toolRegistry['classification'] = classificationTool as Tool;
+    this.toolRegistry['language-detection'] = languageDetectionTool as Tool;
+    this.toolRegistry['queue'] = queueTool as Tool;
+    this.toolRegistry['group-manager'] = groupManagerTool as Tool;
+    this.toolRegistry['ai-orchestrator'] = aiOrchestratorTool as Tool;
     
     // Set global tool registry for AI orchestrator self-calling
     setGlobalToolRegistry(this.toolRegistry);
   }
   
   // Register a new tool
-  registerTool(name: string, tool: any): void {
-    this.toolRegistry[name] = tool;
+  registerTool<TParams = unknown, TResult = unknown>(name: string, tool: Tool<TParams, TResult>): void {
+    this.toolRegistry[name] = tool as Tool<unknown, unknown>;
     // Update self-reference tool registry
     if (this.selfReferenceTool) {
-      this.selfReferenceTool.registerTool(name, tool);
+      this.selfReferenceTool.registerTool(name, tool as Tool<unknown, unknown>);
     }
     // Update global registry for AI orchestrator
     setGlobalToolRegistry(this.toolRegistry);
@@ -84,7 +55,7 @@ export class ToolDispatcher {
   }
   
   // Get tool information
-  getToolInfo(name: string): any {
+  getToolInfo<T extends Tool<unknown, unknown>>(name: string): T | null {
     const tool = this.toolRegistry[name];
     if (!tool) {
       return null;
@@ -94,11 +65,11 @@ export class ToolDispatcher {
       name: tool.name,
       description: tool.description,
       schema: tool.schema
-    };
+    } as T;
   }
   
   // Main dispatch method
-  async dispatch(input: DispatchInput): Promise<DispatchResult> {
+  async dispatch<TParams = unknown, TResult = unknown>(input: DispatchInput<TParams>): Promise<DispatchResult<TResult>> {
     const startTime = Date.now();
     const logs: string[] = [];
     
@@ -116,7 +87,9 @@ export class ToolDispatcher {
     }
     
     // Check if tool exists
-    if (!this.toolRegistry[toolName]) {
+    const tool = this.toolRegistry[toolName] as Tool<TParams, TResult> | undefined;
+    
+    if (!tool) {
       const error = `Tool '${toolName}' not found. Available tools: ${this.getAvailableTools().join(', ')}`;
       if (logExecution) {
         logs.push(`Error: ${error}`);
@@ -132,17 +105,16 @@ export class ToolDispatcher {
           retryAttempts: 0,
           logs: logExecution ? logs : undefined
         }
-      };
+      } as DispatchResult<TResult>;
     }
     
-    const tool = this.toolRegistry[toolName];
-    let validatedParams = parameters;
+    let validatedParams: TParams = parameters;
     let schemaValidated = false;
     
     // Validate schema if requested
     if (validateSchema) {
       try {
-        validatedParams = tool.schema.parse(parameters);
+        validatedParams = tool.schema.parse(parameters) as TParams;
         schemaValidated = true;
         if (logExecution) {
           logs.push('Schema validation passed');
@@ -166,7 +138,7 @@ export class ToolDispatcher {
             retryAttempts: 0,
             logs: logExecution ? logs : undefined
           }
-        };
+        } as DispatchResult<TResult>;
       }
     }
     
@@ -242,15 +214,15 @@ export class ToolDispatcher {
         retryAttempts: attempts - 1,
         logs: logExecution ? logs : undefined
       }
-    };
+    } as DispatchResult<TResult>;
   }
   
   // Batch dispatch multiple tools
-  async dispatchBatch(inputs: DispatchInput[]): Promise<DispatchResult[]> {
-    const results: DispatchResult[] = [];
+  async dispatchBatch<TParams = unknown, TResult = unknown>(inputs: DispatchInput<TParams>[]): Promise<DispatchResult<TResult>[]> {
+    const results: DispatchResult<TResult>[] = [];
     
     for (const input of inputs) {
-      const result = await this.dispatch(input);
+      const result = await this.dispatch<TParams, TResult>(input);
       results.push(result);
     }
     
