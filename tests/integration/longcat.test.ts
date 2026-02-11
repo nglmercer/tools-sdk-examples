@@ -81,8 +81,10 @@ describe('LongCat Integration Tests', () => {
 
       expect(result.success).toBe(true);
       expect(result.result).toBeDefined();
-      expect(result.result.language).toBe('es');
-      expect(result.result.isSupported).toBe(true);
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      expect((result.result as any).language).toBe('es');
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      expect((result.result as any).isSupported).toBe(true);
     });
 
     it('should dispatch classification tool', async () => {
@@ -101,8 +103,10 @@ describe('LongCat Integration Tests', () => {
 
       expect(result.success).toBe(true);
       expect(result.result).toBeDefined();
-      expect(result.result.category).toBeDefined();
-      expect(result.result.confidence).toBeGreaterThanOrEqual(0);
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      expect((result.result as any).category).toBeDefined();
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      expect((result.result as any).confidence).toBeGreaterThanOrEqual(0);
     });
 
     it('should dispatch selection tool with history', async () => {
@@ -124,7 +128,8 @@ describe('LongCat Integration Tests', () => {
 
       expect(result.success).toBe(true);
       expect(result.result).toBeDefined();
-      expect(result.result.selectedItem).toBeDefined();
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      expect((result.result as any).selectedItem).toBeDefined();
     });
 
     it('should dispatch selection tool with map', async () => {
@@ -182,9 +187,12 @@ describe('LongCat Integration Tests', () => {
 
       expect(result.success).toBe(true);
       expect(result.result).toBeDefined();
-      expect(result.result.response).toBeDefined();
-      expect(result.result.updatedContext).toBeDefined();
-      expect(result.result.updatedContext.messages).toHaveLength(2);
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      expect((result.result as any).response).toBeDefined();
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      expect((result.result as any).updatedContext).toBeDefined();
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      expect((result.result as any).updatedContext.messages).toHaveLength(2);
     });
   });
 
@@ -219,7 +227,8 @@ describe('LongCat Integration Tests', () => {
 
       expect(results).toHaveLength(3);
       expect(results[0].success).toBe(true);
-      expect(results[0].result.language).toBe('fr');
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      expect((results[0].result as any).language).toBe('fr');
       expect(results[1].success).toBe(true);
       expect(results[2].success).toBe(true);
     });

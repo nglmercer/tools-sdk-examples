@@ -103,7 +103,8 @@ describe('Autonomous Workflow', () => {
       });
 
       expect(result.success).toBe(true);
-      expect(result.result.category).toBe('question');
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      expect((result.result as any).category).toBe('question');
     });
 
     it('should classify requests with request keyword', async () => {
@@ -117,7 +118,8 @@ describe('Autonomous Workflow', () => {
       });
 
       expect(result.success).toBe(true);
-      expect(result.result.category).toBe('request');
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      expect((result.result as any).category).toBe('request');
     });
 
     it('should classify statements', async () => {
@@ -131,7 +133,8 @@ describe('Autonomous Workflow', () => {
       });
 
       expect(result.success).toBe(true);
-      expect(result.result.category).toBe('statement');
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      expect((result.result as any).category).toBe('statement');
     });
 
     it('should return a valid category', async () => {
@@ -156,7 +159,8 @@ describe('Autonomous Workflow', () => {
         });
         
         expect(result.success).toBe(true);
-        expect(categories).toContain(result.result.category);
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        expect(categories).toContain((result.result as any).category);
       }
     });
   });
@@ -171,7 +175,8 @@ describe('Autonomous Workflow', () => {
       });
 
       expect(result.success).toBe(true);
-      expect(result.result.language).toBe('en');
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      expect((result.result as any).language).toBe('en');
     });
 
     it('should detect Spanish', async () => {
@@ -183,7 +188,8 @@ describe('Autonomous Workflow', () => {
       });
 
       expect(result.success).toBe(true);
-      expect(result.result.language).toBe('es');
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      expect((result.result as any).language).toBe('es');
     });
   });
 
@@ -203,7 +209,8 @@ describe('Autonomous Workflow', () => {
       });
 
       expect(result.success).toBe(true);
-      expect(result.result.selectedItem.id).toBe('urgent');
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      expect((result.result as any).selectedItem.id).toBe('urgent');
     });
 
     it('should select based on keyword counts', async () => {
@@ -223,7 +230,8 @@ describe('Autonomous Workflow', () => {
       });
 
       expect(result.success).toBe(true);
-      expect(result.result.selectedItem.id).toBe('urgent');
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      expect((result.result as any).selectedItem.id).toBe('urgent');
     });
   });
 
@@ -256,8 +264,10 @@ describe('Autonomous Workflow', () => {
       });
 
       expect(result.success).toBe(true);
-      expect(result.result.items).toHaveLength(1);
-      expect(result.result.items![0].data.id).toBe('test1');
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      expect((result.result as any).items).toHaveLength(1);
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      expect((result.result as any).items![0].data.id).toBe('test1');
     });
 
     it('should return queue statistics', async () => {
@@ -278,7 +288,8 @@ describe('Autonomous Workflow', () => {
       });
 
       expect(stats.success).toBe(true);
-      expect(stats.result.stats.total).toBeGreaterThanOrEqual(2);
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      expect((stats.result as any).stats?.total).toBeGreaterThanOrEqual(2);
     });
 
     it('should clear queue', async () => {
@@ -311,7 +322,8 @@ describe('Autonomous Workflow', () => {
       });
 
       expect(result.success).toBe(true);
-      expect(result.result.data?.classificationResults).toBeDefined();
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      expect((result.result as any).data?.classificationResults).toBeDefined();
     });
   });
 
@@ -329,18 +341,21 @@ describe('Autonomous Workflow', () => {
       });
 
       expect(result1.success).toBe(true);
-      expect(result1.result.updatedContext.messages).toHaveLength(2);
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      expect((result1.result as any).updatedContext.messages).toHaveLength(2);
 
       const result2 = await defaultDispatcher.dispatch({
         toolName: 'conversational',
         parameters: {
           message: 'Thank you!',
-          context: result1.result.updatedContext
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
+          context: (result1.result as any).updatedContext
         }
       });
 
       expect(result2.success).toBe(true);
-      expect(result2.result.updatedContext.messages).toHaveLength(4);
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      expect((result2.result as any).updatedContext.messages).toHaveLength(4);
     });
 
     it('should respect max history limit', async () => {
@@ -354,7 +369,7 @@ describe('Autonomous Workflow', () => {
             context
           }
         });
-        context = result.result.updatedContext;
+        context = (result.result as any).updatedContext;
       }
 
       expect(context.messages.length).toBeLessThanOrEqual(6);

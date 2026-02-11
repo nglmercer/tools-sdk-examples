@@ -101,7 +101,7 @@ async function analyzeCommentType(content: string): Promise<CommentAnalysis['typ
     }
   });
 
-  return (result.result?.category as CommentAnalysis['type']) || 'statement';
+  return ((result.result as { category?: CommentAnalysis['type'] })?.category) || 'statement';
 }
 
 // Tool: Detect language (using language-detection)
@@ -114,7 +114,7 @@ async function analyzeLanguage(content: string): Promise<string> {
     }
   });
 
-  return result.result?.language || 'en';
+  return ((result.result as { language?: string })?.language) || 'en';
 }
 
 // Tool: Determine priority (using selection based on keywords)
@@ -152,7 +152,7 @@ async function analyzePriority(content: string): Promise<number> {
     }
   });
 
-  const selected = result.result?.selectedItem?.id as string || 'medium';
+  const selected = ((result.result as { selectedItem?: { id?: string } })?.selectedItem?.id) || 'medium';
 
   // Map to priority 1-5
   const priorityMap: Record<string, number> = {
@@ -286,7 +286,7 @@ async function processComment(
     parameters: { action: 'stats' }
   });
 
-  const pendingCount = state.pendingQueue.length + (queueStats.result?.stats?.pending || 0);
+  const pendingCount = state.pendingQueue.length + (((queueStats.result as { stats?: { pending?: number } })?.stats?.pending) || 0);
   console.log(`   📊 Pending queue: ${pendingCount} items`);
 
   // Make decision
@@ -316,9 +316,9 @@ async function processComment(
       });
 
       // Extract response and structured data
-      const structuredData = conversationResult.result?.structured;
+      const structuredData = (conversationResult.result as { structured?: { cleanText?: string; lang?: string } })?.structured;
       const response = structuredData?.cleanText || 
-        conversationResult.result?.response ||
+        ((conversationResult.result as { response?: string })?.response) ||
         `I understand you're asking about: "${analyzedComment.content}". How can I help you with this?`;
       
       const detectedLang = structuredData?.lang || 'unknown';
@@ -473,7 +473,7 @@ async function checkPendingComments(state: WorkflowState): Promise<boolean> {
     parameters: { action: 'stats' }
   });
 
-  const pendingInQueue = queueStats.result?.stats?.pending || 0;
+  const pendingInQueue = (((queueStats.result as { stats?: { pending?: number } })?.stats?.pending) || 0);
   return pendingInQueue > 0;
 }
 

@@ -68,7 +68,8 @@ describe('Selection Tool', () => {
 
       const result = selectFromMap(data);
       expect(result).toBeDefined();
-      expect(['John', 'Jane']).toContain(result.name);
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      expect(['John', 'Jane']).toContain((result as any).name);
     });
 
     it('should select from map with filters', () => {
@@ -81,8 +82,10 @@ describe('Selection Tool', () => {
       const filters = { category: 'admin' };
       const result = selectFromMap(data, filters);
       
-      expect(result.category).toBe('admin');
-      expect(['John', 'Bob']).toContain(result.name);
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      expect((result as any).category).toBe('admin');
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      expect(['John', 'Bob']).toContain((result as any).name);
     });
 
     it('should return first entry when no filters match', () => {
@@ -94,7 +97,8 @@ describe('Selection Tool', () => {
       const filters = { category: 'nonexistent' };
       const result = selectFromMap(data, filters);
       
-      expect(result.name).toBe('John'); // First entry
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      expect((result as any).name).toBe('John'); // First entry
     });
 
     it('should throw error for invalid data', () => {
@@ -117,7 +121,8 @@ describe('Selection Tool', () => {
 
       const result = selectFromHistory(data);
       expect(result).toBeDefined();
-      expect(result.value).toBe('second'); // Most recent
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      expect((result as any).value).toBe('second'); // Most recent
     });
 
     it('should select from history with filters', () => {
@@ -130,8 +135,10 @@ describe('Selection Tool', () => {
       const filters = { category: 'A' };
       const result = selectFromHistory(data, filters);
       
-      expect(result.category).toBe('A');
-      expect(result.value).toBe('third'); // Most recent matching
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      expect((result as any).category).toBe('A');
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      expect((result as any).value).toBe('third'); // Most recent matching
     });
 
     it('should return most recent when no filters match', () => {
@@ -143,7 +150,8 @@ describe('Selection Tool', () => {
       const filters = { category: 'C' };
       const result = selectFromHistory(data, filters);
       
-      expect(result.value).toBe('second'); // Most recent
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      expect((result as any).value).toBe('second'); // Most recent
     });
 
     it('should throw error for invalid data', () => {
@@ -248,9 +256,11 @@ describe('Selection Tool', () => {
       const alternatives = generateAlternatives(data, undefined, selectedItem);
       
       expect(alternatives).toHaveLength(2);
-      expect(alternatives[0].item.name).toBe('Jane');
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      expect((alternatives[0] as any).item.name).toBe('Jane');
       expect(alternatives[0].confidence).toBeCloseTo(0.4, 10);
-      expect(alternatives[1].item.name).toBe('Bob');
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      expect((alternatives[1] as any).item.name).toBe('Bob');
       expect(alternatives[1].confidence).toBeCloseTo(0.3, 10);
     });
 
@@ -265,9 +275,11 @@ describe('Selection Tool', () => {
       const alternatives = generateAlternatives(data, undefined, selectedItem);
       
       expect(alternatives).toHaveLength(2);
-      expect(alternatives[0].item.name).toBe('Jane');
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      expect((alternatives[0] as any).item.name).toBe('Jane');
       expect(alternatives[0].confidence).toBeCloseTo(0.4, 10);
-      expect(alternatives[1].item.name).toBe('Bob');
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      expect((alternatives[1] as any).item.name).toBe('Bob');
       expect(alternatives[1].confidence).toBeCloseTo(0.3, 10);
     });
 
@@ -308,7 +320,8 @@ describe('Selection Tool', () => {
       const result = await selectionTool.handler(input);
       
       expect(result.selectedItem).toBeDefined();
-      expect(result.selectedItem.name).toBe('Jane');
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      expect((result.selectedItem as any).name).toBe('Jane');
       expect(result.confidence).toBeGreaterThan(0);
       expect(result.reasoning).toBeDefined();
     });
@@ -326,7 +339,8 @@ describe('Selection Tool', () => {
       const result = await selectionTool.handler(input);
       
       expect(result.selectedItem).toBeDefined();
-      expect(result.selectedItem.value).toBe('first');
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      expect((result.selectedItem as any).value).toBe('first');
       expect(result.confidence).toBeGreaterThan(0);
       expect(result.reasoning).toBeDefined();
     });
@@ -381,7 +395,8 @@ describe('Selection Tool', () => {
       const result = await selectionTool.handler(toolCall.arguments);
       
       expect(result.selectedItem).toBeDefined();
-      expect(result.selectedItem.name).toBe('John');
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      expect((result.selectedItem as any).name).toBe('John');
     });
 
     it('should handle complex nested data structures', async () => {

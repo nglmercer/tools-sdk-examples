@@ -1,7 +1,5 @@
 import { ToolDispatcher } from './utils/tool-dispatcher.ts';
-import type { DispatchInput, DispatchResult } from './utils/tool-dispatcher.ts';
 import { SelfReferenceTool } from './tools/self-reference.ts';
-import type { ToolRegistry } from './tools/self-reference.ts';
 import { conversationalTool } from './tools/conversational.ts';
 import { selectionTool } from './tools/selection.ts';
 import { classificationTool } from './tools/classification.ts';
@@ -9,6 +7,9 @@ import { languageDetectionTool } from './tools/language-detection.ts';
 import { queueTool } from './tools/queue.ts';
 import { groupManagerTool } from './tools/group-manager.ts';
 import { aiOrchestratorTool } from './tools/ai-orchestrator.ts';
+import { ttsTextEnhancerTool } from './tools/tts-enhancer.ts';
+import { ttsClassifierTool } from './tools/tts-classifier.ts';
+import { textCleanerTool } from './tools/text-cleaner.ts';
 
 // Export all tools
 export {
@@ -19,50 +20,24 @@ export {
   SelfReferenceTool,
   queueTool,
   groupManagerTool,
-  aiOrchestratorTool
+  aiOrchestratorTool,
+  ttsTextEnhancerTool,
+  ttsClassifierTool,
+  textCleanerTool
 };
 
 // Export dispatcher
 export { ToolDispatcher };
 
-// Export types
-export type { DispatchInput, DispatchResult };
-export type { ToolRegistry };
-
-// Export individual tool types
-export type {
-  ConversationalInput,
-  ConversationalResponse
-} from './tools/conversational.ts';
-
-export type {
-  SelectionInput,
-  SelectionResult
-} from './tools/selection.ts';
-
-export type {
-  ClassificationInput,
-  ClassificationResult
-} from './tools/classification.ts';
-
-export type {
-  LanguageDetectionInput,
-  LanguageDetectionResult
-} from './tools/language-detection.ts';
-
-export type {
-  SelfReferenceInput,
-  SelfReferenceResult
-} from './tools/self-reference.ts';
-
 // Create and export default instances
 export const toolDispatcher = new ToolDispatcher();
-export const selfReferenceTool = new SelfReferenceTool({
+const toolsForSelfRef = {
   conversational: conversationalTool,
   selection: selectionTool,
   classification: classificationTool,
   'language-detection': languageDetectionTool
-});
+} as const;
+export const selfReferenceTool = new SelfReferenceTool(toolsForSelfRef as any);
 
 // Example usage and demo
 async function demo() {

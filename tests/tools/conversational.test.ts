@@ -82,7 +82,8 @@ describe('Conversational Tool', () => {
     it('should update existing context', () => {
       const existingContext = {
         messages: [
-          { id: '1', role: 'user', content: 'Hi', timestamp: 1000 }
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
+          { id: '1', role: 'user' as const, content: 'Hi', timestamp: 1000 }
         ],
         maxHistory: 5,
         language: 'es'
@@ -100,7 +101,7 @@ describe('Conversational Tool', () => {
     });
 
     it('should respect maxHistory limit', () => {
-      const existingContext = {
+      const existingContext: { messages: Array<{ id: string; role: 'user' | 'assistant' | 'system'; content: string; timestamp: number }>; maxHistory: number; language: string } = {
         messages: Array.from({ length: 10 }, (_, i) => ({
           id: `${i}`,
           role: i % 2 === 0 ? 'user' : 'assistant',

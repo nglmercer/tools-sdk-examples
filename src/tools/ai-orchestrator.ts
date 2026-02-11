@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { Tool, VariableRecord } from '../types/index';
 
 // AI Orchestrator - Self-management and workflow orchestration for AI
 
@@ -6,13 +7,13 @@ import { z } from 'zod';
 export const WorkflowStepSchema = z.object({
   id: z.string(),
   toolName: z.string(),
-  parameters: z.record(z.any()),
+  parameters: z.record(z.unknown()),
   condition: z.string().optional(), // JavaScript expression to evaluate
   onSuccess: z.string().optional(), // Next step on success
   onError: z.enum(['continue', 'stop', 'retry']).optional(),
   retries: z.number().optional().default(0),
   timeout: z.number().optional(),
-  metadata: z.record(z.any()).optional()
+  metadata: z.record(z.unknown()).optional()
 });
 
 export type WorkflowStep = z.infer<typeof WorkflowStepSchema>;
@@ -23,14 +24,14 @@ export const WorkflowSchema = z.object({
   name: z.string(),
   description: z.string().optional(),
   steps: z.array(WorkflowStepSchema),
-  variables: z.record(z.any()).optional(),
+  variables: z.record(z.unknown()).optional(),
   status: z.enum(['pending', 'running', 'completed', 'failed', 'paused']).default('pending'),
   currentStep: z.number().default(0),
-  results: z.array(z.any()).default([]),
+  results: z.array(z.unknown()).default([]),
   createdAt: z.number(),
   startedAt: z.number().optional(),
   completedAt: z.number().optional(),
-  metadata: z.record(z.any()).optional()
+  metadata: z.record(z.unknown()).optional()
 });
 
 export type Workflow = z.infer<typeof WorkflowSchema>;
@@ -59,24 +60,24 @@ export const AIOrchestratorInputSchema = z.object({
     name: z.string(),
     description: z.string().optional(),
     steps: z.array(WorkflowStepSchema),
-    variables: z.record(z.any()).optional()
+    variables: z.record(z.unknown()).optional()
   }).optional(),
   steps: z.array(WorkflowStepSchema).optional(),
   toolCalls: z.array(z.object({
     toolName: z.string(),
-    parameters: z.record(z.any())
+    parameters: z.record(z.unknown())
   })).optional(),
   options: z.object({
     parallel: z.boolean().optional(),
     stopOnError: z.boolean().optional(),
     timeout: z.number().optional(),
-    variables: z.record(z.any()).optional(),
+    variables: z.record(z.unknown()).optional(),
     condition: z.string().optional(),
-    metadata: z.record(z.any()).optional()
+    metadata: z.record(z.unknown()).optional()
   }).optional(),
-  variables: z.record(z.any()).optional(),
+  variables: z.record(z.unknown()).optional(),
   variableName: z.string().optional(),
-  variableValue: z.any().optional()
+  variableValue: z.unknown().optional()
 });
 
 // AI Orchestrator result schema
@@ -85,12 +86,12 @@ export const AIOrchestratorResultSchema = z.object({
   action: z.string(),
   workflow: WorkflowSchema.optional(),
   workflows: z.array(WorkflowSchema).optional(),
-  results: z.array(z.any()).optional(),
-  result: z.any().optional(),
-  variables: z.record(z.any()).optional(),
-  status: z.any().optional(),
+  results: z.array(z.unknown()).optional(),
+  result: z.unknown().optional(),
+  variables: z.record(z.unknown()).optional(),
+  status: z.unknown().optional(),
   error: z.string().optional(),
-  metadata: z.record(z.any()).optional()
+  metadata: z.record(z.unknown()).optional()
 });
 
 export type AIOrchestratorInput = z.infer<typeof AIOrchestratorInputSchema>;
@@ -99,7 +100,7 @@ export type AIOrchestratorResult = z.infer<typeof AIOrchestratorResultSchema>;
 // In-memory workflow storage
 class WorkflowStorage {
   private workflows: Map<string, Workflow> = new Map();
-  private variables: Map<string, any> = new Map();
+  private variables: Map<string, unknown> = new Map();
   
   add(workflow: Workflow): void {
     this.workflows.set(workflow.id, workflow);
@@ -121,15 +122,15 @@ class WorkflowStorage {
     return this.getAll().filter(w => w.status === status);
   }
   
-  setVariable(name: string, value: any): void {
+  setVariable(name: string, value: unknown): void {
     this.variables.set(name, value);
   }
   
-  getVariable(name: string): any {
+  getVariable(name: string): unknown {
     return this.variables.get(name);
   }
   
-  getVariables(): Record<string, any> {
+  getVariables(): Record<string, unknown> {
     return Object.fromEntries(this.variables);
   }
   
@@ -148,11 +149,7 @@ const workflowStorage = new WorkflowStorage();
 
 // Tool registry for self-calling
 interface ToolRegistry {
-  [key: string]: {
-    name: string;
-    handler: (params: any) => Promise<any>;
-    schema: z.ZodSchema;
-  };
+  [key: string]: Tool;
 }
 
 // Global tool registry (will be set by the dispatcher)
@@ -172,7 +169,7 @@ function generateId(): string {
 }
 
 // Evaluate a simple condition expression
-function evaluateCondition(condition: string, context: Record<string, any>): boolean {
+function evaluateCondition(condition: string, context: Record<string, unknown>): boolean {
   try {
     // Simple expression evaluation with safety
     const sanitized = condition.replace(/[^a-zA-Z0-9_\s.<>=!&|()'"]/g, '');
@@ -186,9 +183,9 @@ function evaluateCondition(condition: string, context: Record<string, any>): boo
 // Execute a single tool call
 async function executeToolCall(
   toolName: string, 
-  parameters: Record<string, any>,
+  parameters: Record<string, unknown>,
   timeout: number = 30000
-): Promise<{ success: boolean; result?: any; error?: string }> {
+): Promise<{ success: boolean; result?: unknown; error?: string }> {
   const tool = globalToolRegistry[toolName];
   
   if (!tool) {
@@ -316,7 +313,7 @@ async function handleExecuteWorkflow(workflowId: string, options: AIOrchestrator
   workflow.status = 'running';
   workflow.startedAt = workflow.startedAt || Date.now();
   
-  const context = {
+  const context: { variables: Record<string, unknown>; results: unknown[] } = {
     variables: { ...workflow.variables, ...options?.variables },
     results: workflow.results
   };
@@ -368,7 +365,7 @@ async function handleExecuteWorkflow(workflowId: string, options: AIOrchestrator
     
     // Update context with result
     if (result.result && step.metadata?.outputVariable) {
-      context.variables[step.metadata.outputVariable] = result.result;
+      context.variables[step.metadata.outputVariable as string] = result.result;
     }
   }
   
@@ -491,8 +488,8 @@ async function handleChainTools(toolCalls: AIOrchestratorInput['toolCalls'], opt
     return { success: false, action: 'chain-tools', error: 'No tool calls provided' };
   }
   
-  const results: any[] = [];
-  let lastResult: any = null;
+  const results: { toolName: string; success: boolean; result?: unknown; error?: string }[] = [];
+  let lastResult: unknown = null;
   
   for (const call of toolCalls) {
     // Pass previous result to next call if parameters contain $previousResult
@@ -548,7 +545,7 @@ async function handleBatchExecute(toolCalls: AIOrchestratorInput['toolCalls'], o
     };
   } else {
     // Execute sequentially
-    const results: any[] = [];
+    const results: { toolName: string; success: boolean; result?: unknown; error?: string }[] = [];
     
     for (const call of toolCalls) {
       const result = await executeToolCall(call.toolName, call.parameters, options?.timeout || 30000);
@@ -581,7 +578,7 @@ async function handleConditionalExecute(toolCalls: AIOrchestratorInput['toolCall
     };
   }
   
-  const results: any[] = [];
+  const results: { toolName: string; success: boolean; result?: unknown; error?: string }[] = [];
   
   for (const call of toolCalls) {
     const result = await executeToolCall(call.toolName, call.parameters, options?.timeout || 30000);
@@ -601,7 +598,7 @@ async function handleConditionalExecute(toolCalls: AIOrchestratorInput['toolCall
 }
 
 // Handle self call (single tool call with enhanced features)
-async function handleSelfCall(toolCall: { toolName: string; parameters: Record<string, any> }, options: AIOrchestratorInput['options']): Promise<AIOrchestratorResult> {
+async function handleSelfCall(toolCall: { toolName: string; parameters: Record<string, unknown> }, options: AIOrchestratorInput['options']): Promise<AIOrchestratorResult> {
   if (!toolCall) {
     return { success: false, action: 'self-call', error: 'Tool call is required' };
   }
@@ -637,7 +634,7 @@ function handleGetStatus(): AIOrchestratorResult {
 }
 
 // Handle set variable
-function handleSetVariable(name: string, value: any): AIOrchestratorResult {
+function handleSetVariable(name: string, value: unknown): AIOrchestratorResult {
   if (!name) {
     return { success: false, action: 'set-variable', error: 'Variable name is required' };
   }
@@ -661,15 +658,15 @@ function handleGetVariables(): AIOrchestratorResult {
 }
 
 // Helper function to resolve variables in parameters
-function resolveVariables(params: Record<string, any>, variables: Record<string, any>): Record<string, any> {
-  const resolved: Record<string, any> = {};
+function resolveVariables(params: Record<string, unknown>, variables: Record<string, unknown>): Record<string, unknown> {
+  const resolved: Record<string, unknown> = {};
   
   for (const [key, value] of Object.entries(params)) {
     if (typeof value === 'string' && value.startsWith('$')) {
       const varName = value.slice(1);
       resolved[key] = variables[varName];
     } else if (typeof value === 'object' && value !== null) {
-      resolved[key] = resolveVariables(value, variables);
+      resolved[key] = resolveVariables(value as Record<string, unknown>, variables);
     } else {
       resolved[key] = value;
     }

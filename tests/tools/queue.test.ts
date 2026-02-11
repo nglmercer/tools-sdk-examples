@@ -179,7 +179,8 @@ describe('Queue Tool', () => {
 
       expect(result.success).toBe(true);
       expect(result.items).toHaveLength(1);
-      expect(result.data.status).toBe('pending');
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      expect((result.data as any).status).toBe('pending');
     });
 
     it('should return error for non-existent item', async () => {
@@ -338,7 +339,8 @@ describe('Queue Tool', () => {
       });
 
       expect(result.success).toBe(true);
-      expect(result.data.cleared).toBe(3);
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      expect((result.data as any).cleared).toBe(3);
 
       const stats = await queueTool.handler({ action: 'stats' });
       expect(stats.stats!.total).toBe(0);
@@ -362,7 +364,8 @@ describe('Queue Tool', () => {
       });
 
       expect(result.success).toBe(true);
-      expect(result.data.cleared).toBe(1);
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      expect((result.data as any).cleared).toBe(1);
 
       const list = await queueTool.handler({ action: 'list' });
       expect(list.items).toHaveLength(1);

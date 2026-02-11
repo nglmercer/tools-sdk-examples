@@ -4,7 +4,8 @@
  */
 
 import { generateText, tool } from 'ai';
-import { defaultDispatcher, type DispatchResult } from '../../src/utils/tool-dispatcher.ts';
+import { defaultDispatcher } from '../../src/utils/tool-dispatcher.ts';
+import type { DispatchResult } from '../../src/types/index.ts';
 
 /**
  * Convert a dispatcher tool to AI SDK format
@@ -47,6 +48,7 @@ export function createMockTool<T = Record<string, unknown>>(
 ) {
   return tool({
     description: `Mock tool: ${name}`,
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     parameters: {} as any,
     execute: async (params: T) => execute(params),
   });
@@ -131,6 +133,16 @@ export function assertDispatchSuccess(result: DispatchResult): void {
 export function assertDispatchFailure(result: DispatchResult): void {
   expect(result.success).toBe(false);
   expect(result.error).toBeDefined();
+}
+
+/**
+ * Cast dispatch result to a specific type
+ */
+export function castDispatchResult<T>(result: DispatchResult): T {
+  if (!result.success) {
+    throw new Error(`Dispatch failed: ${result.error}`);
+  }
+  return result.result as T;
 }
 
 /**

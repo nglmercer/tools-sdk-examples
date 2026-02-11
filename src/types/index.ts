@@ -81,7 +81,7 @@ export interface Tool<TParams = unknown, TResult = unknown> {
 }
 
 export interface ToolRegistry {
-  [key: string]: Tool<unknown, unknown>;
+  [key: string]: Tool;
 }
 
 export interface DispatchOptions {
@@ -343,3 +343,102 @@ export interface AIOrchestratorResult<TResult = unknown> {
 
 export type VariableRecord = Record<string, unknown>;
 export type FilterCriteria = Record<string, unknown>;
+
+// ============== TTS-SPECIFIC TYPES ==============
+
+export type TTSCompatibilityLevel = 'excellent' | 'good' | 'acceptable' | 'poor' | 'unsuitable';
+
+export type TTSIssueSeverity = 'info' | 'warning' | 'error' | 'critical';
+
+export type TTSIssueCategory = 
+  | 'pronunciation' 
+  | 'rhythm' 
+  | 'complexity' 
+  | 'formatting' 
+  | 'abbreviation' 
+  | 'special_character' 
+  | 'language' 
+  | 'punctuation' 
+  | 'grammar' 
+  | 'ambiguity';
+
+export type TTTSPersonality = 'neutral' | 'friendly' | 'professional' | 'enthusiastic';
+
+export type TTSEmphasisLevel = 'none' | 'subtle' | 'moderate' | 'strong';
+
+export interface TTSIssue {
+  category: TTSIssueCategory;
+  severity: TTSIssueSeverity;
+  message: string;
+  suggestion?: string;
+  position?: number;
+  original?: string;
+}
+
+export interface TTSMetrics {
+  wordCount: number;
+  sentenceCount: number;
+  avgWordsPerSentence: number;
+  avgCharsPerWord: number;
+  readabilityScore: number;
+  pronunciationDifficulty: number;
+  rhythmScore: number;
+  complexityScore: number;
+}
+
+export interface TTSLanguageHint {
+  language: string;
+  confidence: number;
+  suggestion?: string;
+  detectedBy?: 'pattern' | 'ai';
+}
+
+export interface TTSLanguageDetectionDetails {
+  detectedLanguage: string;
+  confidence: number;
+  detectedBy: 'pattern' | 'ai';
+  processingTime?: number;
+}
+
+export interface TTSModification {
+  type: 'pause' | 'conversion' | 'emphasis' | 'intonation' | 'formatting';
+  original?: string;
+  replacement?: string;
+  position: number;
+}
+
+export interface TTSEnhancementStats {
+  originalLength: number;
+  enhancedLength: number;
+  pausesAdded: number;
+  charsConverted: number;
+  emphasisAdded: number;
+}
+
+export interface TTSClassifierResult {
+  compatibilityLevel: TTSCompatibilityLevel;
+  overallScore: number;
+  issues: TTSIssue[];
+  recommendations: string[];
+  metrics: TTSMetrics;
+  languageHints: TTSLanguageHint[];
+  ttsOptimizedText?: string;
+  languageDetectionDetails?: TTSLanguageDetectionDetails;
+}
+
+export interface TTSEnhancerResult {
+  enhancedText: string;
+  modifications: TTSModification[];
+  stats: TTSEnhancementStats;
+}
+
+export interface AILanguageDetectionResult {
+  language: string;
+  confidence: number;
+  dialect?: string;
+  script?: string;
+  alternativeLanguages?: Array<{
+    language: string;
+    confidence: number;
+  }>;
+}

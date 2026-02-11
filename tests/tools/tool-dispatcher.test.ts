@@ -39,6 +39,7 @@ describe('Tool Dispatcher', () => {
   });
 
   describe('Direct Tool Dispatch', () => {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     describe('language-detection', () => {
       it('should detect Spanish correctly', async () => {
         const result = await defaultDispatcher.dispatch({
@@ -54,9 +55,12 @@ describe('Tool Dispatcher', () => {
         });
 
         expect(result.success).toBe(true);
-        expect(result.result.language).toBe('es');
-        expect(result.result.isSupported).toBe(true);
-        expect(result.result.confidence).toBeGreaterThan(0);
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        expect((result.result as any).language).toBe('es');
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        expect((result.result as any).isSupported).toBe(true);
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        expect((result.result as any).confidence).toBeGreaterThan(0);
         expect(result.toolName).toBe('language-detection');
         expect(result.executionTime).toBeGreaterThan(0);
       });
@@ -71,8 +75,10 @@ describe('Tool Dispatcher', () => {
         });
 
         expect(result.success).toBe(true);
-        expect(result.result.language).toBe('fr');
-        expect(result.result.isSupported).toBe(true);
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        expect((result.result as any).language).toBe('fr');
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        expect((result.result as any).isSupported).toBe(true);
       });
 
       it('should detect English correctly', async () => {
@@ -85,8 +91,10 @@ describe('Tool Dispatcher', () => {
         });
 
         expect(result.success).toBe(true);
-        expect(result.result.language).toBe('en');
-        expect(result.result.isSupported).toBe(true);
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        expect((result.result as any).language).toBe('en');
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        expect((result.result as any).isSupported).toBe(true);
       });
 
       it('should handle unsupported languages', async () => {
@@ -99,10 +107,12 @@ describe('Tool Dispatcher', () => {
         });
 
         expect(result.success).toBe(true);
-        expect(result.result.isSupported).toBe(true); // Falls back to default
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        expect((result.result as any).isSupported).toBe(true); // Falls back to default
       });
     });
 
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     describe('classification', () => {
       it('should classify finance text correctly', async () => {
         const result = await defaultDispatcher.dispatch({
@@ -119,9 +129,12 @@ describe('Tool Dispatcher', () => {
         });
 
         expect(result.success).toBe(true);
-        expect(result.result.category).toBeDefined();
-        expect(result.result.confidence).toBeGreaterThanOrEqual(0);
-        expect(result.result.processingTime).toBeGreaterThan(0);
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        expect((result.result as any).category).toBeDefined();
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        expect((result.result as any).confidence).toBeGreaterThanOrEqual(0);
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        expect((result.result as any).processingTime).toBeGreaterThan(0);
       });
 
       it('should classify technology text', async () => {
@@ -135,7 +148,8 @@ describe('Tool Dispatcher', () => {
         });
 
         expect(result.success).toBe(true);
-        expect(result.result.category).toBeDefined();
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        expect((result.result as any).category).toBeDefined();
       });
 
       it('should include alternatives when requested', async () => {
@@ -150,10 +164,12 @@ describe('Tool Dispatcher', () => {
         });
 
         expect(result.success).toBe(true);
-        expect(result.result.alternatives).toBeDefined();
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        expect((result.result as any).alternatives).toBeDefined();
       });
     });
 
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     describe('selection', () => {
       it('should select from history data', async () => {
         const result = await defaultDispatcher.dispatch({
@@ -174,9 +190,12 @@ describe('Tool Dispatcher', () => {
         });
 
         expect(result.success).toBe(true);
-        expect(result.result.selectedItem).toBeDefined();
-        expect(result.result.confidence).toBeGreaterThan(0);
-        expect(result.result.reasoning).toBeDefined();
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        expect((result.result as any).selectedItem).toBeDefined();
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        expect((result.result as any).confidence).toBeGreaterThan(0);
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        expect((result.result as any).reasoning).toBeDefined();
       });
 
       it('should select from map data', async () => {
@@ -192,7 +211,8 @@ describe('Tool Dispatcher', () => {
         });
 
         expect(result.success).toBe(true);
-        expect(result.result.selectedItem).toBeDefined();
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        expect((result.result as any).selectedItem).toBeDefined();
       });
 
       it('should select from function output', async () => {
@@ -205,10 +225,12 @@ describe('Tool Dispatcher', () => {
         });
 
         expect(result.success).toBe(true);
-        expect(result.result.selectedItem).toBeDefined();
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        expect((result.result as any).selectedItem).toBeDefined();
       });
     });
 
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     describe('conversational', () => {
       it('should process conversational message', async () => {
         const result = await defaultDispatcher.dispatch({
@@ -227,9 +249,12 @@ describe('Tool Dispatcher', () => {
         });
 
         expect(result.success).toBe(true);
-        expect(result.result.response).toBeDefined();
-        expect(result.result.updatedContext).toBeDefined();
-        expect(result.result.updatedContext.messages).toHaveLength(2);
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        expect((result.result as any).response).toBeDefined();
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        expect((result.result as any).updatedContext).toBeDefined();
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        expect((result.result as any).updatedContext.messages).toHaveLength(2);
       });
     });
   });
@@ -265,7 +290,8 @@ describe('Tool Dispatcher', () => {
 
       expect(results).toHaveLength(3);
       expect(results[0].success).toBe(true);
-      expect(results[0].result.language).toBe('en');
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      expect((results[0].result as any).language).toBe('en');
       expect(results[1].success).toBe(true);
       expect(results[2].success).toBe(true);
     });

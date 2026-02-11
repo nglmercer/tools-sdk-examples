@@ -60,7 +60,8 @@ describe('Group Manager Tool', () => {
       });
 
       expect(result.success).toBe(true);
-      expect(result.data.message).toContain('deleted');
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      expect((result.data as any).message).toContain('deleted');
     });
 
     it('should return error for non-existent group', async () => {
@@ -161,7 +162,8 @@ describe('Group Manager Tool', () => {
       });
 
       expect(result.success).toBe(true);
-      expect(result.data.unclassified).toHaveLength(1); // medium priority
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      expect((result.data as any).unclassified).toHaveLength(1); // medium priority
     });
   });
 

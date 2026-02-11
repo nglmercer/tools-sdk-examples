@@ -8,9 +8,12 @@ describe('AI Orchestrator Tool', () => {
     // Clear workflows before each test
     getWorkflowStorage().clear();
     // Set up mock tool registry
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     setGlobalToolRegistry({
-      'classification': classificationTool,
-      'language-detection': languageDetectionTool
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      'classification': classificationTool as any,
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      'language-detection': languageDetectionTool as any
     });
   });
 
@@ -288,7 +291,8 @@ describe('AI Orchestrator Tool', () => {
       });
 
       expect(result.success).toBe(true);
-      expect(result.result?.executed).toBe(true);
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      expect((result.result as any)?.executed).toBe(true);
     });
 
     it('should skip when condition is not met', async () => {
@@ -304,7 +308,8 @@ describe('AI Orchestrator Tool', () => {
       });
 
       expect(result.success).toBe(true);
-      expect(result.result?.executed).toBe(false);
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      expect((result.result as any)?.executed).toBe(false);
     });
   });
 
@@ -343,7 +348,8 @@ describe('AI Orchestrator Tool', () => {
 
       expect(result.success).toBe(true);
       expect(result.status).toBeDefined();
-      expect(result.status!.total).toBe(1);
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      expect((result.status as any)?.total).toBe(1);
     });
   });
 
@@ -356,7 +362,8 @@ describe('AI Orchestrator Tool', () => {
       });
 
       expect(result.success).toBe(true);
-      expect(result.result.name).toBe('testVar');
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      expect((result.result as any)?.name).toBe('testVar');
     });
 
     it('should get all variables', async () => {
