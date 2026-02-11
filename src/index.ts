@@ -1,27 +1,33 @@
 import { ToolDispatcher } from './utils/tool-dispatcher.ts';
+import type { DispatchInput, DispatchResult } from './utils/tool-dispatcher.ts';
 import { SelfReferenceTool } from './tools/self-reference.ts';
+import type { ToolRegistry } from './tools/self-reference.ts';
 import { conversationalTool } from './tools/conversational.ts';
 import { selectionTool } from './tools/selection.ts';
 import { classificationTool } from './tools/classification.ts';
 import { languageDetectionTool } from './tools/language-detection.ts';
+import { queueTool } from './tools/queue.ts';
+import { groupManagerTool } from './tools/group-manager.ts';
+import { aiOrchestratorTool } from './tools/ai-orchestrator.ts';
 
-// Export all tools and utilities
+// Export all tools
 export {
-  // Tools
   conversationalTool,
   selectionTool,
   classificationTool,
   languageDetectionTool,
   SelfReferenceTool,
-  
-  // Dispatcher
-  ToolDispatcher,
-  
-  // Types
-  type DispatchInput,
-  type DispatchResult,
-  type ToolRegistry
-} from './utils/tool-dispatcher.ts';
+  queueTool,
+  groupManagerTool,
+  aiOrchestratorTool
+};
+
+// Export dispatcher
+export { ToolDispatcher };
+
+// Export types
+export type { DispatchInput, DispatchResult };
+export type { ToolRegistry };
 
 // Export individual tool types
 export type {

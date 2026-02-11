@@ -5,6 +5,9 @@ import { selectionTool } from '../tools/selection.ts';
 import { classificationTool } from '../tools/classification.ts';
 import { languageDetectionTool } from '../tools/language-detection.ts';
 import { SelfReferenceTool } from '../tools/self-reference.ts';
+import { queueTool } from '../tools/queue.ts';
+import { groupManagerTool } from '../tools/group-manager.ts';
+import { aiOrchestratorTool, setGlobalToolRegistry } from '../tools/ai-orchestrator.ts';
 
 // Tool dispatcher schemas
 export const DispatchInputSchema = z.object({
@@ -56,6 +59,12 @@ export class ToolDispatcher {
     this.toolRegistry['selection'] = selectionTool;
     this.toolRegistry['classification'] = classificationTool;
     this.toolRegistry['language-detection'] = languageDetectionTool;
+    this.toolRegistry['queue'] = queueTool;
+    this.toolRegistry['group-manager'] = groupManagerTool;
+    this.toolRegistry['ai-orchestrator'] = aiOrchestratorTool;
+    
+    // Set global tool registry for AI orchestrator self-calling
+    setGlobalToolRegistry(this.toolRegistry);
   }
   
   // Register a new tool
@@ -65,6 +74,8 @@ export class ToolDispatcher {
     if (this.selfReferenceTool) {
       this.selfReferenceTool.registerTool(name, tool);
     }
+    // Update global registry for AI orchestrator
+    setGlobalToolRegistry(this.toolRegistry);
   }
   
   // Get list of available tools
@@ -259,6 +270,3 @@ export class ToolDispatcher {
 
 // Create default dispatcher instance
 export const defaultDispatcher = new ToolDispatcher();
-
-// Export for testing
-export { ToolDispatcher };

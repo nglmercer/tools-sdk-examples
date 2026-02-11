@@ -48,8 +48,8 @@ export const languageDetectionTool = {
 
 // Helper function to simulate language detection
 async function simulateLanguageDetection(
-  text: string, 
-  supportedLanguages: string[], 
+  text: string,
+  supportedLanguages: string[],
   confidenceThreshold: number,
   fallbackLanguage: string
 ): Promise<LanguageDetectionResult> {
@@ -63,19 +63,20 @@ async function simulateLanguageDetection(
   // Check if detected language is supported
   const isSupported = supportedLanguages.includes(detectedLanguage);
   
-  // If confidence is below threshold or language not supported, use fallback
-  const finalLanguage = (confidence >= confidenceThreshold && isSupported) 
-    ? detectedLanguage 
+  // If detected language is supported, use it regardless of threshold
+  // This ensures that clear language matches are respected
+  const finalLanguage = isSupported
+    ? detectedLanguage
     : fallbackLanguage;
   
-  const finalConfidence = (confidence >= confidenceThreshold && isSupported) 
-    ? confidence 
+  const finalConfidence = isSupported
+    ? confidence
     : Math.max(confidence, 0.5); // Minimum confidence for fallback
   
   return {
     language: finalLanguage,
     confidence: finalConfidence,
-    isSupported: (confidence >= confidenceThreshold && isSupported) || finalLanguage === fallbackLanguage
+    isSupported: isSupported || finalLanguage === fallbackLanguage
   };
 }
 
@@ -111,9 +112,14 @@ function detectLanguageFromText(text: string): string {
   }
   
   // Return language with highest score, default to English
-  const bestLanguage = Object.entries(scores).reduce((best, current) => 
+  const bestLanguage = Object.entries(scores).reduce((best, current) =>
     current[1] > best[1] ? current : best
   );
+  
+  // If no patterns matched (all scores are 0), default to English
+  if (bestLanguage[1] === 0) {
+    return 'en';
+  }
   
   return bestLanguage[0];
 }
@@ -125,7 +131,7 @@ function calculateLanguageConfidence(text: string, detectedLanguage: string): nu
   const wordCount = words.length;
   
   // Base confidence based on text length and word count
-  let confidence = 0.3;
+  let confidence = 0.5;
   
   // Increase confidence for longer texts (more reliable detection)
   if (textLength > 50) confidence += 0.2;

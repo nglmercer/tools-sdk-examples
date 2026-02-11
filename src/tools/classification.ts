@@ -5,7 +5,8 @@ import { ClassificationInputSchema, ClassificationResultSchema } from '../types/
 export const ClassificationInputSchemaExtended = ClassificationInputSchema.extend({
   model: z.string().optional(),
   temperature: z.number().optional(),
-  maxAlternatives: z.number().optional()
+  maxAlternatives: z.number().optional(),
+  categories: z.array(z.string()).min(1, 'Categories array must have at least one element')
 });
 
 export const ClassificationResultSchemaExtended = ClassificationResultSchema.extend({
@@ -27,7 +28,7 @@ export const classificationTool = {
     const { text, categories, confidenceThreshold = 0.5, model, temperature, maxAlternatives = 3 } = input;
     
     // Simulate AI classification (in real implementation, this would call an AI provider)
-    const result = await simulateClassification(text, categories, confidenceThreshold, model, temperature);
+    const result = await simulateClassification(text, categories, confidenceThreshold, model, temperature, maxAlternatives);
     
     const processingTime = Date.now() - startTime;
     
@@ -41,11 +42,12 @@ export const classificationTool = {
 
 // Helper function to simulate classification
 async function simulateClassification(
-  text: string, 
-  categories: string[], 
+  text: string,
+  categories: string[],
   confidenceThreshold: number,
   model?: string,
-  temperature?: number
+  temperature?: number,
+  maxAlternatives: number = 3
 ): Promise<ClassificationResult> {
   // Simulate processing delay
   await new Promise(resolve => setTimeout(resolve, 100));
@@ -73,7 +75,7 @@ async function simulateClassification(
   const [bestCategory, bestConfidence] = validCategories[0];
   
   // Generate alternatives (other categories with decent confidence)
-  const alternatives = validCategories.slice(1, maxAlternatives)
+  const alternatives = validCategories.slice(1, maxAlternatives + 1)
     .map(([category, confidence]) => ({
       category,
       confidence
@@ -82,7 +84,7 @@ async function simulateClassification(
   return {
     category: bestCategory,
     confidence: bestConfidence,
-    alternatives: alternatives.length > 0 ? alternatives : undefined
+    alternatives
   };
 }
 

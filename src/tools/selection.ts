@@ -89,7 +89,7 @@ function selectFromMap(data: any, filters?: any): any {
   if (filters) {
     filteredEntries = entries.filter(([key, value]) => {
       return Object.entries(filters).every(([filterKey, filterValue]) => {
-        return value[filterKey] === filterValue;
+        return (value as Record<string, unknown>)[filterKey] === filterValue;
       });
     });
   }
@@ -179,7 +179,7 @@ function generateAlternatives(data: any, filters?: any, selectedItem?: any): any
     for (let i = 0; i < Math.min(2, otherItems.length); i++) {
       alternatives.push({
         item: otherItems[i],
-        confidence: 0.3 + (i * 0.1) // Decreasing confidence
+        confidence: 0.4 - (i * 0.1) // Decreasing confidence: 0.4, 0.3
       });
     }
   } else if (typeof data === 'object') {
@@ -192,7 +192,7 @@ function generateAlternatives(data: any, filters?: any, selectedItem?: any): any
       for (let i = 0; i < Math.min(2, otherKeys.length); i++) {
         alternatives.push({
           item: data[otherKeys[i]],
-          confidence: 0.3 + (i * 0.1)
+          confidence: 0.4 - (i * 0.1) // Decreasing confidence: 0.4, 0.3
         });
       }
     }

@@ -144,6 +144,3 @@ export function createSelfReferenceTool(tools: ToolRegistry = {}): SelfReference
   
   return selfReferenceTool;
 }
-
-// Export for testing
-export { SelfReferenceTool };

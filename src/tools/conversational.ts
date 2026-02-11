@@ -37,7 +37,7 @@ export const conversationalTool = {
     const response = await simulateAIResponse(input.message, input.context, input.language);
     
     // Update conversation context
-    const updatedContext = updateConversationContext(input.context, input.message, response);
+    const updatedContext = updateConversationContext(input.message, response, input.context);
     
     const processingTime = Date.now() - startTime;
     
@@ -79,9 +79,9 @@ async function simulateAIResponse(
 
 // Helper function to update conversation context
 function updateConversationContext(
-  context?: any, 
-  userMessage: string, 
-  assistantResponse: string
+  userMessage: string,
+  assistantResponse: string,
+  context?: any
 ): any {
   const messages = context?.messages || [];
   const maxHistory = context?.maxHistory || 10;

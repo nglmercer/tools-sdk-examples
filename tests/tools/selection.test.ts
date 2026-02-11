@@ -224,7 +224,7 @@ describe('Selection Tool', () => {
       // With filters
       const filters = { category: 'test', status: 'active' };
       confidence = calculateFunctionConfidence(item, filters);
-      expect(confidence).toBe(0.9); // 0.7 + 2 * 0.1
+      expect(confidence).toBeCloseTo(0.9, 10); // 0.7 + 2 * 0.1
     });
 
     it('should cap confidence at 1.0', () => {
@@ -249,9 +249,9 @@ describe('Selection Tool', () => {
       
       expect(alternatives).toHaveLength(2);
       expect(alternatives[0].item.name).toBe('Jane');
-      expect(alternatives[0].confidence).toBe(0.4);
+      expect(alternatives[0].confidence).toBeCloseTo(0.4, 10);
       expect(alternatives[1].item.name).toBe('Bob');
-      expect(alternatives[1].confidence).toBe(0.3);
+      expect(alternatives[1].confidence).toBeCloseTo(0.3, 10);
     });
 
     it('should generate alternatives for object data', () => {
@@ -266,9 +266,9 @@ describe('Selection Tool', () => {
       
       expect(alternatives).toHaveLength(2);
       expect(alternatives[0].item.name).toBe('Jane');
-      expect(alternatives[0].confidence).toBe(0.4);
+      expect(alternatives[0].confidence).toBeCloseTo(0.4, 10);
       expect(alternatives[1].item.name).toBe('Bob');
-      expect(alternatives[1].confidence).toBe(0.3);
+      expect(alternatives[1].confidence).toBeCloseTo(0.3, 10);
     });
 
     it('should return empty array when no alternatives available', () => {
@@ -297,7 +297,7 @@ describe('Selection Tool', () => {
   describe('Tool Handler', () => {
     it('should handle map selection successfully', async () => {
       const input = {
-        type: 'map',
+        type: 'map' as const,
         data: {
           user1: { name: 'John', age: 30 },
           user2: { name: 'Jane', age: 25 }
@@ -315,7 +315,7 @@ describe('Selection Tool', () => {
 
     it('should handle history selection successfully', async () => {
       const input = {
-        type: 'history',
+        type: 'history' as const,
         data: [
           { id: 1, value: 'first', category: 'A' },
           { id: 2, value: 'second', category: 'B' }
@@ -333,7 +333,7 @@ describe('Selection Tool', () => {
 
     it('should handle function output selection successfully', async () => {
       const input = {
-        type: 'function',
+        type: 'function' as const,
         data: { result: 'success', value: 42 }
       };
 
@@ -347,7 +347,7 @@ describe('Selection Tool', () => {
 
     it('should handle timeout option', async () => {
       const input = {
-        type: 'map',
+        type: 'map' as const,
         data: { key: 'value' },
         timeout: 100
       };
@@ -372,7 +372,7 @@ describe('Selection Tool', () => {
       const toolCall = {
         name: 'selection',
         arguments: {
-          type: 'map',
+          type: 'map' as const,
           data: { user1: { name: 'John' }, user2: { name: 'Jane' } },
           filters: { name: 'John' }
         }
@@ -386,23 +386,23 @@ describe('Selection Tool', () => {
 
     it('should handle complex nested data structures', async () => {
       const input = {
-        type: 'map',
+        type: 'map' as const,
         data: {
-          complex1: { 
-            nested: { 
-              deep: { 
+          complex1: {
+            nested: {
+              deep: {
                 value: 'found',
                 metadata: { source: 'test' }
-              } 
-            } 
+              }
+            }
           },
-          complex2: { 
-            nested: { 
-              deep: { 
+          complex2: {
+            nested: {
+              deep: {
                 value: 'not-found',
                 metadata: { source: 'other' }
-              } 
-            } 
+              }
+            }
           }
         },
         filters: { 'nested.deep.metadata.source': 'test' }
