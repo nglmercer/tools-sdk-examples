@@ -1,5 +1,8 @@
 import { z } from 'zod';
 import { MessageSchema, ConversationContextSchema } from '../types/index.ts';
+import { createLongCat } from '../providers/longcat.ts';
+import { envConfig } from '../utils/env-loader.ts';
+import { generateText } from 'ai';
 
 // Conversational tool schemas
 export const ConversationalInputSchema = z.object({
@@ -25,6 +28,15 @@ export const ConversationalResponseSchema = z.object({
 export type ConversationalInput = z.infer<typeof ConversationalInputSchema>;
 export type ConversationalResponse = z.infer<typeof ConversationalResponseSchema>;
 
+// Initialize LongCat client if API key is available
+const longcat = envConfig.api_key ? createLongCat({
+  apiKey: envConfig.api_key,
+  baseURL: envConfig.api_base,
+  model: envConfig.model
+}) : null;
+
+console.log(`Conversational tool: LongCat initialized = ${!!longcat}`);
+
 // Conversational tool implementation
 export const conversationalTool = {
   name: 'conversational',
@@ -33,7 +45,30 @@ export const conversationalTool = {
   handler: async (input: ConversationalInput): Promise<ConversationalResponse> => {
     const startTime = Date.now();
     
-    // Simulate AI processing (in real implementation, this would call an AI provider)
+    // Use LongCat API if available
+    if (longcat) {
+      try {
+        const response = await callLongCatAPI(input.message, input.context, input.language);
+        
+        // Update conversation context
+        const updatedContext = updateConversationContext(input.message, response, input.context);
+        
+        const processingTime = Date.now() - startTime;
+        
+        return {
+          response,
+          updatedContext,
+          metadata: {
+            processingTime
+          }
+        };
+      } catch (error) {
+        console.error('LongCat API error, falling back to simulation:', error);
+        // Fall back to simulation on error
+      }
+    }
+    
+    // Fallback: Simulate AI processing
     const response = await simulateAIResponse(input.message, input.context, input.language);
     
     // Update conversation context
@@ -50,6 +85,46 @@ export const conversationalTool = {
     };
   }
 };
+
+// Call LongCat API for conversational response
+async function callLongCatAPI(
+  message: string,
+  context?: any,
+  language?: string
+): Promise<string> {
+  if (!longcat) {
+    throw new Error('LongCat client not initialized');
+  }
+
+  // Build conversation history
+  const systemPrompt = `You are a helpful assistant. ${language ? `Respond in ${language} language.` : ''}`;
+  
+  const messages: Array<{ role: 'user' | 'assistant'; content: string }> = [];
+  
+  if (context?.messages) {
+    for (const msg of context.messages.slice(-10)) { // Last 10 messages
+      messages.push({
+        role: msg.role as 'user' | 'assistant',
+        content: msg.content
+      });
+    }
+  }
+  
+  // Add current message
+  messages.push({ role: 'user', content: message });
+
+  // Call LongCat API using generateText
+  const result = await generateText({
+    model: longcat.model(longcat.defaultModel),
+    system: systemPrompt,
+    messages: messages as any,
+    maxTokens: 500,
+    temperature: 0.7,
+  });
+
+  // Extract response text
+  return result.text;
+}
 
 // Helper function to simulate AI response
 async function simulateAIResponse(

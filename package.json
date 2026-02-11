@@ -6,14 +6,20 @@
   "scripts": {
     "dev": "bun run index.ts",
     "test": "vitest",
+    "test:run": "vitest run",
     "test:watch": "vitest --watch",
-    "test:coverage": "vitest --coverage"
+    "test:coverage": "vitest --coverage",
+    "test:unit": "vitest run tests/tools",
+    "test:integration": "vitest run tests/integration",
+    "test:ui": "vitest --ui",
+    "test:verbose": "vitest run --reporter=verbose"
   },
   "devDependencies": {
     "@types/bun": "latest",
     "typescript": "^5",
     "vitest": "^2.0.0",
-    "@vitest/coverage-v8": "^2.0.0"
+    "@vitest/coverage-v8": "^2.0.0",
+    "@vitest/ui": "^2.0.0"
   },
   "peerDependencies": {
     "typescript": "^5"

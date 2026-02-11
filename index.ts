@@ -4,4 +4,4 @@
  */
 
 // Import and run the test examples
-import './examples/test-with-longcat.ts';
+import './examples/autonomous-workflow.ts';

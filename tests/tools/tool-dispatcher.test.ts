@@ -32,9 +32,9 @@ describe('Tool Dispatcher', () => {
       }
     });
 
-    it('should return undefined for unregistered tools', () => {
+    it('should return null for unregistered tools', () => {
       const info = defaultDispatcher.getToolInfo('non-existent-tool');
-      expect(info).toBeUndefined();
+      expect(info).toBeNull();
     });
   });
 
