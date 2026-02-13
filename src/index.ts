@@ -23,6 +23,9 @@
 // Re-export everything from core
 export * from './core/index.ts';
 
+// Re-export workflows module
+export * from './workflows/index.ts';
+
 // Import for demo
 import { z } from 'zod';
 import { ToolDispatcher, ToolBuilder, createDispatcher } from './core/index.ts';

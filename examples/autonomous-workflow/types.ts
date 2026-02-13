@@ -35,6 +35,7 @@ export interface CommentAnalysis {
   priority: number; // 1-5 scale
   language: string;
   confidence: number;
+  sentiment?: 'positive' | 'negative' | 'neutral';
   /** Optional AI reasoning from LongCat LLM analysis */
   aiReasoning?: {
     sentiment?: string;
@@ -68,10 +69,11 @@ export interface WorkflowState {
  * Decision record for each comment
  */
 export interface WorkflowDecision {
-  commentId: string;
-  decision: 'respond_now' | 'wait' | 'batch';
+  commentId?: string;
+  decision: 'respond_now' | 'wait' | 'batch' | 'ignore';
   reason: string;
-  timestamp: number;
+  timestamp?: number;
+  confidence?: number;
 }
 
 /**

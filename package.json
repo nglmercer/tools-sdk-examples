@@ -11,7 +11,8 @@
     "./tools": "./src/tools/index.ts",
     "./utils": "./src/utils/index.ts",
     "./types": "./src/types/index.ts",
-    "./providers": "./src/providers/longcat.ts"
+    "./providers": "./src/providers/longcat.ts",
+    "./workflows": "./src/workflows/index.ts"
   },
   "workspaces": [
     "packages/*"

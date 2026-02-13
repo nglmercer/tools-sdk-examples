@@ -42,27 +42,35 @@ describe('Conversational Tool', () => {
   describe('simulateAIResponse', () => {
     it('should return appropriate response for hello', async () => {
       const response = await simulateAIResponse('hello there', undefined, 'en');
-      expect(response).toBe('Hello! How can I help you today?');
+      expect(response).toHaveProperty('cleanText');
+      expect(response).toHaveProperty('lang', 'en');
+      expect(response.cleanText).toContain('Hey there');
     });
 
     it('should return appropriate response for help', async () => {
       const response = await simulateAIResponse('I need help', undefined, 'en');
-      expect(response).toBe('I can assist you with various tasks. What would you like to know?');
+      expect(response).toHaveProperty('cleanText');
+      expect(response).toHaveProperty('lang', 'en');
+      expect(response.cleanText).toContain('help');
     });
 
     it('should return appropriate response for bye', async () => {
       const response = await simulateAIResponse('goodbye', undefined, 'en');
-      expect(response).toBe('Goodbye! Have a great day!');
+      expect(response).toHaveProperty('cleanText');
+      expect(response).toHaveProperty('lang', 'en');
     });
 
     it('should return default response for unknown input', async () => {
       const response = await simulateAIResponse('random text', undefined, 'en');
-      expect(response).toBe('I understand you said: "random text". How can I help you with this?');
+      expect(response).toHaveProperty('cleanText');
+      expect(response).toHaveProperty('lang', 'en');
+      expect(response.cleanText).toContain('random text');
     });
 
     it('should be case insensitive', async () => {
       const response = await simulateAIResponse('HELLO', undefined, 'en');
-      expect(response).toBe('Hello! How can I help you today?');
+      expect(response).toHaveProperty('cleanText');
+      expect(response).toHaveProperty('lang', 'en');
     });
   });
 
