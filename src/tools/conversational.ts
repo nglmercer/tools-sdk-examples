@@ -130,7 +130,7 @@ Your response will be processed for text-to-speech (TTS), so:
     model: longcat.model(longcat.defaultModel),
     system: systemPrompt,
     messages,
-    maxTokens: 400,
+    maxOutputTokens: 400,
     temperature: 0.8,
   });
 

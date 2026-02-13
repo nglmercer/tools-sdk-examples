@@ -360,8 +360,10 @@ export class PersistentMemory {
         if (entries[i].role !== entries[j].role) continue;
         
         // Calculate similarity
-        if (entries[i].embedding && entries[j].embedding) {
-          const similarity = cos_sim(entries[i].embedding, entries[j].embedding);
+        const embeddingI = entries[i].embedding;
+        const embeddingJ = entries[j].embedding;
+        if (embeddingI && embeddingJ) {
+          const similarity = cos_sim(embeddingI, embeddingJ);
           
           if (similarity >= threshold) {
             similar.push(entries[j]);

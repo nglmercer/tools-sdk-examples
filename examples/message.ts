@@ -13,7 +13,7 @@ const responder = createCommentResponder({
   // Enable built-in semantic memory for context-aware responses
   enableMemory: true,
   memoryMaxEntries: 500,
-  memorySimilarityThreshold: 0.3,
+  memorySimilarityThreshold: 0.1, memoryMaxContextResults: 10,
 });
 
 console.log('========================================');
