@@ -76,6 +76,14 @@ export interface PersistentMemoryConfig {
   vectorColumn?: string;
   /** Table name */
   tableName?: string;
+  /** Enable auto-clean duplicate entries (default: true) */
+  autoCleanDuplicates?: boolean;
+  /** Minimum similarity to consider as duplicate (default: 0.95) */
+  duplicateThreshold?: number;
+  /** Maximum duplicates to keep per unique content (default: 1) */
+  maxDuplicates?: number;
+  /** Enable embedding cache for performance (default: true) */
+  enableEmbeddingCache?: boolean;
 }
 
 // Pipeline type from @huggingface/transformers
@@ -115,6 +123,10 @@ export class PersistentMemory {
   // In-memory cache for quick access
   private cache: Map<string, MemoryEntry> = new Map();
 
+  // Embedding cache for performance
+  private embeddingCache: Map<string, number[]> = new Map();
+  private embeddingCacheMaxSize = 500;
+
   constructor(config: PersistentMemoryConfig = {}) {
     this.config = {
       dbPath: config.dbPath || './data/semantic-memory',
@@ -128,6 +140,10 @@ export class PersistentMemory {
       importanceThreshold: config.importanceThreshold ?? 0.3,
       vectorColumn: config.vectorColumn || 'embedding',
       tableName: config.tableName || 'memory',
+      autoCleanDuplicates: config.autoCleanDuplicates ?? true,
+      duplicateThreshold: config.duplicateThreshold ?? 0.70,
+      maxDuplicates: config.maxDuplicates ?? 1,
+      enableEmbeddingCache: config.enableEmbeddingCache ?? true,
     };
   }
 
@@ -164,6 +180,9 @@ export class PersistentMemory {
 
       // Load existing entries into cache
       await this.loadCache();
+
+      // Clean duplicates on startup
+      await this.cleanDuplicates();
 
       this.isInitialized = true;
       console.log('Persistent memory initialized successfully');
@@ -212,6 +231,17 @@ export class PersistentMemory {
   }
 
   /**
+   * Convert BigInt-like value to safe number
+   */
+  private toNumber(value: unknown): number {
+    if (value === null || value === undefined) return 0;
+    if (typeof value === 'number') return value;
+    if (typeof value === 'bigint') return Number(value);
+    if (typeof value === 'string') return parseInt(value, 10) || 0;
+    return 0;
+  }
+
+  /**
    * Load entries into memory cache
    */
   private async loadCache(): Promise<void> {
@@ -226,11 +256,11 @@ export class PersistentMemory {
           role: record.role as MemoryEntry['role'],
           content: record.content as string,
           embedding: this.extractEmbedding(record.embedding),
-          timestamp: Number(record.timestamp),
+          timestamp: this.toNumber(record.timestamp),
           metadata: record.metadata ? JSON.parse(record.metadata as string) : undefined,
-          importance: Number(record.importance),
-          accessCount: Number(record.accessCount),
-          lastAccessed: Number(record.lastAccessed),
+          importance: this.toNumber(record.importance),
+          accessCount: this.toNumber(record.accessCount),
+          lastAccessed: this.toNumber(record.lastAccessed),
         };
         this.cache.set(entry.id, entry);
       }
@@ -275,15 +305,99 @@ export class PersistentMemory {
   }
 
   /**
-   * Generate embedding for text
+   * Generate embedding for text with caching
    */
   private async getEmbedding(text: string): Promise<number[]> {
+    // Check embedding cache first
+    const cacheKey = text.toLowerCase().trim();
+    if (this.config.enableEmbeddingCache && this.embeddingCache.has(cacheKey)) {
+      return this.embeddingCache.get(cacheKey)!;
+    }
+    
     if (!this.extractor) {
       throw new Error('PersistentMemory not initialized');
     }
     
     const output = await this.extractor(text, { pooling: 'cls' });
-    return (output.tolist() as number[][])[0];
+    const embedding = (output.tolist() as number[][])[0];
+    
+    // Cache the embedding
+    if (this.config.enableEmbeddingCache) {
+      // Evict oldest if cache is full
+      if (this.embeddingCache.size >= this.embeddingCacheMaxSize) {
+        const firstKey = this.embeddingCache.keys().next().value;
+        if (firstKey) this.embeddingCache.delete(firstKey);
+      }
+      this.embeddingCache.set(cacheKey, embedding);
+    }
+    
+    return embedding;
+  }
+
+  /**
+   * Auto-clean duplicate entries based on similarity
+   */
+  private async cleanDuplicates(): Promise<number> {
+    if (!this.config.autoCleanDuplicates || !this.table || this.cache.size === 0) {
+      return 0;
+    }
+
+    const entries = Array.from(this.cache.values());
+    const toDelete: string[] = [];
+    const threshold = this.config.duplicateThreshold;
+    const maxDupes = this.config.maxDuplicates;
+
+    // Group similar entries by content similarity
+    for (let i = 0; i < entries.length; i++) {
+      if (toDelete.includes(entries[i].id)) continue;
+      
+      const similar: typeof entries = [entries[i]];
+      
+      for (let j = i + 1; j < entries.length; j++) {
+        if (toDelete.includes(entries[j].id)) continue;
+        
+        // Check if same role and similar content
+        if (entries[i].role !== entries[j].role) continue;
+        
+        // Calculate similarity
+        if (entries[i].embedding && entries[j].embedding) {
+          const similarity = cos_sim(entries[i].embedding, entries[j].embedding);
+          
+          if (similarity >= threshold) {
+            similar.push(entries[j]);
+          }
+        }
+      }
+      
+      // Keep only the most recent entries up to maxDuplicates
+      if (similar.length > maxDupes) {
+        // Sort by timestamp (newest first)
+        similar.sort((a, b) => b.timestamp - a.timestamp);
+        // Mark excess for deletion
+        const excess = similar.slice(maxDupes);
+        for (const entry of excess) {
+          toDelete.push(entry.id);
+        }
+      }
+    }
+
+    // Delete duplicates from database and cache
+    let deleted = 0;
+    for (const id of toDelete) {
+      try {
+        await this.table.delete(`id = '${id}'`);
+        this.cache.delete(id);
+        deleted++;
+      } catch (e) {
+        console.warn('Failed to delete duplicate:', e);
+      }
+    }
+
+    if (deleted > 0) {
+      console.log(`[Memory] Auto-cleaned ${deleted} duplicate entries`);
+    }
+
+    return deleted;
   }
 
   /**
@@ -347,6 +461,11 @@ export class PersistentMemory {
 
     // Enforce max entries
     await this.enforceMaxEntries();
+
+    // Auto-clean duplicates periodically (every 10 entries)
+    if (this.cache.size % 10 === 0) {
+      await this.cleanDuplicates();
+    }
 
     return entry;
   }

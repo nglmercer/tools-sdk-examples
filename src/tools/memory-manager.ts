@@ -23,7 +23,7 @@ export interface MemoryManagerConfig {
   /** Underlying persistent memory instance */
   memory: PersistentMemory;
   /** Enable AI-driven memory decisions */
-  enableAI Decisions?: boolean;
+  enableAIDecisions?: boolean;
   /** Minimum importance to auto-keep */
   autoKeepThreshold?: number;
   /** Maximum memories to maintain */
@@ -127,10 +127,10 @@ export class MemoryManager {
 
     // Use AI for more nuanced evaluation
     try {
-      const model = createLongCat();
+      const longcat = createLongCat();
       
       const result = await generateText({
-        model,
+        model: longcat.client.chat(longcat.defaultModel),
         prompt: `Analyze this conversation message and determine its memory importance.
 
 Message: "${content}"
@@ -253,14 +253,14 @@ Only respond with the JSON, no other text.`,
     // Use AI to summarize old entries
     if (this.config.enableAIDecisions) {
       try {
-        const model = createLongCat();
+        const longcat = createLongCat();
         
         const oldContent = oldEntries
           .map(e => `[${e.role}]: ${e.content}`)
           .join('\n');
 
         const summaryResult = await generateText({
-          model,
+          model: longcat.client.chat(longcat.defaultModel),
           prompt: `Summarize these past conversations into key facts to remember.
 Keep only essential information like names, preferences, important facts.
 
