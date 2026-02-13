@@ -67,6 +67,7 @@ async function handleRespondNow(
     toolName: 'conversational',
     parameters: {
       message: `[${analyzedComment.analysis.type.toUpperCase()}] ${analyzedComment.content}`,
+      language: analyzedComment.analysis.language,
       context: {
         messages: state.context.messages,
         maxHistory: state.context.maxHistory
@@ -173,18 +174,35 @@ export async function processBatch(
   const batchTime = Date.now() - state.batchStartTime;
   console.log(`\n🔄 Processing batch of ${state.pendingQueue.length} comments (batch duration: ${batchTime}ms)...`);
 
+  // Map items to include type at top level for grouping (items have type in analysis.type)
+  const itemsForGrouping = state.pendingQueue.map(item => ({
+    ...item,
+    type: item.analysis.type
+  }));
+
+  // Use 'batch' action with 'by-property' strategy to create groups dynamically
   const groupResult = await dispatcher.dispatch({
     toolName: 'group-manager',
     parameters: {
-      action: 'classify',
-      items: state.pendingQueue,
+      action: 'batch',
+      items: itemsForGrouping,
       options: {
-        classifyBy: 'type'
+        strategy: 'by-property',
+        property: 'type'
       }
     }
   });
 
-  console.log(`   📁 Groups: ${(groupResult.result as { stats?: { totalGroups?: number } })?.stats?.totalGroups || 0} created`);
+  // Get groups created count
+  const groupsCreated = groupResult.success 
+    ? ((groupResult.result as { groups?: unknown[] })?.groups?.length || 
+       (groupResult.result as { data?: { groupsCreated?: number } })?.data?.groupsCreated || 0)
+    : 0;
+  
+  if (!groupResult.success) {
+    console.log(`   ⚠️ Group manager error:`, groupResult.error);
+  }
+  console.log(`   📁 Groups: ${groupsCreated} created`);
 
   for (const analyzedComment of state.pendingQueue) {
     const batchResponse = await dispatcher.dispatch({

@@ -18,7 +18,9 @@
 
 import { 
   ToolDispatcher, 
-  ToolRegistry
+  ToolRegistry,
+  conversationalTool,
+  Tool
 } from '../../src/index.ts';
 import { sentimentTool, priorityScorerTool } from './tools.ts';
 import { runAutonomousWorkflow, createInitialState, printSummary } from './workflow.ts';
@@ -40,15 +42,21 @@ export function createWorkflowRegistry(): ToolRegistry {
   return new ToolRegistry()
     .register('sentiment-analysis', sentimentTool)
     .register('priority-scorer', priorityScorerTool)
-    .categorize('analysis', 'sentiment-analysis', 'priority-scorer');
+    .register('conversational', conversationalTool as Tool)
+    .categorize('analysis', 'sentiment-analysis', 'priority-scorer')
+    .categorize('core', 'conversational');
 }
 
 /**
  * Create a configured dispatcher for the workflow
  */
 export function createWorkflowDispatcher(): ToolDispatcher {
-  const registry = createWorkflowRegistry();
-  const dispatcher = new ToolDispatcher(registry);
+  // Create a new ToolDispatcher which auto-loads default tools
+  const dispatcher = new ToolDispatcher();
+  
+  // Also register custom workflow tools
+  dispatcher.registerTool('sentiment-analysis', sentimentTool);
+  dispatcher.registerTool('priority-scorer', priorityScorerTool);
 
   // Add event handlers for debugging
   dispatcher.on('beforeExecute', (data) => {

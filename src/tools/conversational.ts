@@ -138,10 +138,14 @@ Your response will be processed for text-to-speech (TTS), so:
   const parsed = parseStructuredResponse(result.text);
   
   if (parsed) {
-    return parsed;
+    // Use passed language if available, otherwise use parsed language
+    return {
+      lang: language || parsed.lang,
+      cleanText: parsed.cleanText
+    };
   }
   
-  // Fallback: return the text as-is
+  // Fallback: return the text as-is with passed language or default
   return {
     lang: language || 'en',
     cleanText: result.text
