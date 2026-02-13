@@ -23,7 +23,7 @@ export { ttsTextEnhancerTool } from './tts-enhancer.js';
 export { ttsClassifierTool } from './tts-classifier.js';
 export { textCleanerTool } from './text-cleaner.js';
 
-// Semantic Memory tools
+// Semantic Memory tools (in-memory)
 export {
   SemanticMemory,
   createSemanticMemory,
@@ -34,6 +34,16 @@ export {
   type MemorySearchResult,
   type SemanticMemoryConfig,
 } from './semantic-memory.js';
+
+// Persistent Memory tools (disk-based with LanceDB)
+export {
+  PersistentMemory,
+  createPersistentMemory,
+  createInitializedPersistentMemory,
+  type MemoryEntry as PersistentMemoryEntry,
+  type MemorySearchResult as PersistentMemorySearchResult,
+  type PersistentMemoryConfig,
+} from './persistent-memory.js';
 
 // Tool list for easy access
 export const TOOL_LIST = [
@@ -48,7 +58,8 @@ export const TOOL_LIST = [
   'tts-enhancer',
   'tts-classifier',
   'text-cleaner',
-  'semantic-memory'
+  'semantic-memory',
+  'persistent-memory'
 ] as const;
 
 export type ToolName = typeof TOOL_LIST[number];

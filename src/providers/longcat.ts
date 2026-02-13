@@ -21,7 +21,7 @@ export function createLongCat(config?: {
 
   return {
     client: longcat,
-    model: (modelName?: string) => longcat(modelName || defaultModel),
+    model: (modelName?: string) => longcat.chat(defaultModel),
     defaultModel,
   };
 }
