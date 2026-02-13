@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { LanguageDetectionInputSchema, LanguageDetectionResultSchema } from '../types/index.ts';
+import { LanguageDetectionInputSchema, LanguageDetectionResultSchema } from '../types/index.js';
 
 // Language detection tool schemas
 export const LanguageDetectionInputSchemaExtended = LanguageDetectionInputSchema.extend({

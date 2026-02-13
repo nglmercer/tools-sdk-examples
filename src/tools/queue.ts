@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { QueueItem, QueueOptions, QueueStats, QueueItemStatusType, QueueItemStatus } from '../types/index.ts';
+import { QueueItem, QueueOptions, QueueStats, QueueItemStatusType, QueueItemStatus } from '../types/index.js';
 
 // Queue item schema
 export const QueueItemSchema = z.object({

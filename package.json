@@ -4,15 +4,37 @@
   "private": true,
   "description": "AI SDK Tools - Modular AI-powered toolkit with tools, providers, and utilities",
   "type": "module",
-  "main": "./src/index.ts",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
   "exports": {
-    ".": "./src/index.ts",
-    "./core": "./src/core/index.ts",
-    "./tools": "./src/tools/index.ts",
-    "./utils": "./src/utils/index.ts",
-    "./types": "./src/types/index.ts",
-    "./providers": "./src/providers/longcat.ts",
-    "./workflows": "./src/workflows/index.ts"
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./core": {
+      "types": "./dist/core/index.d.ts",
+      "import": "./dist/core/index.js"
+    },
+    "./tools": {
+      "types": "./dist/tools/index.d.ts",
+      "import": "./dist/tools/index.js"
+    },
+    "./utils": {
+      "types": "./dist/utils/index.d.ts",
+      "import": "./dist/utils/index.js"
+    },
+    "./types": {
+      "types": "./dist/types/index.d.ts",
+      "import": "./dist/types/index.js"
+    },
+    "./providers": {
+      "types": "./dist/providers/longcat.d.ts",
+      "import": "./dist/providers/longcat.js"
+    },
+    "./workflows": {
+      "types": "./dist/workflows/index.d.ts",
+      "import": "./dist/workflows/index.js"
+    }
   },
   "workspaces": [
     "packages/*"
@@ -29,10 +51,12 @@
     "test:integration": "vitest run tests/integration",
     "test:ui": "vitest --ui",
     "test:verbose": "vitest run --reporter=verbose",
-    "build": "bun run --filter='*' build",
-    "clean": "rm -rf packages/*/dist packages/*/node_modules node_modules",
+    "build": "tsc",
+    "build:clean": "rm -rf dist && tsc",
+    "clean": "rm -rf packages/*/dist packages/*/node_modules node_modules dist",
     "lint": "echo 'Linting not configured'",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "prepublishOnly": "npm run build:clean"
   },
   "devDependencies": {
     "@types/bun": "latest",

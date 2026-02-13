@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { ToolCallSchema, SelfReferenceResultSchema, Tool, ToolRegistry, VariableRecord } from '../types/index.ts';
+import { ToolCallSchema, SelfReferenceResultSchema, Tool, ToolRegistry, VariableRecord } from '../types/index.js';
 
 // Self-reference tool schemas
 export const SelfReferenceInputSchema = z.object({

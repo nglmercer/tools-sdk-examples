@@ -21,14 +21,14 @@
  */
 
 // Re-export everything from core
-export * from './core/index.ts';
+export * from './core/index.js';
 
 // Re-export workflows module
-export * from './workflows/index.ts';
+export * from './workflows/index.js';
 
 // Import for demo
 import { z } from 'zod';
-import { ToolDispatcher, ToolBuilder, createDispatcher } from './core/index.ts';
+import { ToolDispatcher, ToolBuilder, createDispatcher } from './core/index.js';
 
 /**
  * Demo function showing SDK capabilities

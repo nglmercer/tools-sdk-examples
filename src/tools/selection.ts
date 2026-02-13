@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { SelectionInputSchema, SelectionResult, SelectionAlternative, FilterCriteria } from '../types/index.ts';
+import { SelectionInputSchema, SelectionResult, SelectionAlternative, FilterCriteria } from '../types/index.js';
 
 // Selection tool schemas
 export const SelectionInputSchemaExtended = SelectionInputSchema.extend({

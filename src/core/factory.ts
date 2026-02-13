@@ -5,9 +5,9 @@
  * dispatchers and registries with default configurations.
  */
 
-import { ToolDispatcher } from '../utils/tool-dispatcher.ts';
-import { ToolRegistry } from '../utils/tool-registry.ts';
-import { createSDKRegistry } from '../utils/tool-importer.ts';
+import { ToolDispatcher } from '../utils/tool-dispatcher.js';
+import { ToolRegistry } from '../utils/tool-registry.js';
+import { createSDKRegistry } from '../utils/tool-importer.js';
 
 /**
  * Create a new ToolDispatcher with all default tools pre-loaded

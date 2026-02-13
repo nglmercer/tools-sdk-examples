@@ -20,4 +20,4 @@ export {
   type CommentResponderConfig,
   type CommentMessageListener,
   type CommentResponseCallback
-} from './comment-responder.ts';
+} from './comment-responder.js';

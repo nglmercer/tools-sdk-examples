@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { Tool, VariableRecord, DispatchInput, DispatchResult, DispatchOptions, ExecutionMetadata } from '../types/index.ts';
+import { Tool, VariableRecord, DispatchInput, DispatchResult, DispatchOptions, ExecutionMetadata } from '../types/index.js';
 
 /**
  * ToolBuilder - A fluent API for creating and configuring tools

@@ -1,5 +1,5 @@
-import { Tool } from '../types/index.ts';
-import { ToolRegistry } from './tool-registry.ts';
+import { Tool } from '../types/index.js';
+import { ToolRegistry } from './tool-registry.js';
 
 /**
  * ToolImporter - Automatically discover and load tools from directories
@@ -84,9 +84,9 @@ export class ToolImporter {
 
   constructor(options: ToolImporterOptions) {
     this.options = {
-      pattern: '*.ts',
+      pattern: '*.js',
       recursive: true,
-      exclude: ['*.test.ts', '*.spec.ts', 'index.ts'],
+      exclude: ['*.test.js', '*.spec.js', 'index.js'],
       ...options
     };
   }
@@ -244,17 +244,17 @@ export async function createSDKRegistry(): Promise<ToolRegistry> {
   
   // Import all tools using static imports for bundler compatibility
   const toolModules = await Promise.all([
-    import('../tools/conversational.ts'),
-    import('../tools/selection.ts'),
-    import('../tools/classification.ts'),
-    import('../tools/language-detection.ts'),
-    import('../tools/self-reference.ts'),
-    import('../tools/queue.ts'),
-    import('../tools/group-manager.ts'),
-    import('../tools/ai-orchestrator.ts'),
-    import('../tools/tts-enhancer.ts'),
-    import('../tools/tts-classifier.ts'),
-    import('../tools/text-cleaner.ts')
+    import('../tools/conversational.js'),
+    import('../tools/selection.js'),
+    import('../tools/classification.js'),
+    import('../tools/language-detection.js'),
+    import('../tools/self-reference.js'),
+    import('../tools/queue.js'),
+    import('../tools/group-manager.js'),
+    import('../tools/ai-orchestrator.js'),
+    import('../tools/tts-enhancer.js'),
+    import('../tools/tts-classifier.js'),
+    import('../tools/text-cleaner.js')
   ]);
 
   const extractTool = defaultExtractTool;

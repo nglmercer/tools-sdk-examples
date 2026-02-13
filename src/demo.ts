@@ -3,7 +3,7 @@
  * Run with: bun run src/demo.ts
  */
 
-import { ToolDispatcher } from './utils/tool-dispatcher.ts';
+import { ToolDispatcher } from './utils/tool-dispatcher.js';
 import { z } from 'zod';
 
 /**
@@ -79,7 +79,7 @@ export async function runDemo(): Promise<void> {
 
   // Using ToolBuilder to create a custom tool
   console.log('🛠️ Creating custom tool with ToolBuilder:');
-  const { ToolBuilder } = await import('./utils/tool-builder.ts');
+  const { ToolBuilder } = await import('./utils/tool-builder.js');
   
   dispatcher.createTool<{ name?: string; language?: string }, string>('greeting', (builder) =>
     builder

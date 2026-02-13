@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { ClassificationInputSchema, ClassificationResultSchema } from '../types/index.ts';
+import { ClassificationInputSchema, ClassificationResultSchema } from '../types/index.js';
 
 // Classification tool schemas
 export const ClassificationInputSchemaExtended = ClassificationInputSchema.extend({

@@ -20,23 +20,23 @@ export {
   createSDKRegistry,
   preloadTools,
   ToolDispatcher
-} from '../utils/index.ts';
+} from '../utils/index.js';
 
 // Re-export types
-export * from '../types/index.ts';
+export * from '../types/index.js';
 
 // Re-export tools (for backwards compatibility and easy access)
-export { conversationalTool } from '../tools/conversational.ts';
-export { selectionTool } from '../tools/selection.ts';
-export { classificationTool } from '../tools/classification.ts';
-export { languageDetectionTool } from '../tools/language-detection.ts';
-export { SelfReferenceTool } from '../tools/self-reference.ts';
-export { queueTool } from '../tools/queue.ts';
-export { groupManagerTool } from '../tools/group-manager.ts';
-export { aiOrchestratorTool } from '../tools/ai-orchestrator.ts';
-export { ttsTextEnhancerTool } from '../tools/tts-enhancer.ts';
-export { ttsClassifierTool } from '../tools/tts-classifier.ts';
-export { textCleanerTool } from '../tools/text-cleaner.ts';
+export { conversationalTool } from '../tools/conversational.js';
+export { selectionTool } from '../tools/selection.js';
+export { classificationTool } from '../tools/classification.js';
+export { languageDetectionTool } from '../tools/language-detection.js';
+export { SelfReferenceTool } from '../tools/self-reference.js';
+export { queueTool } from '../tools/queue.js';
+export { groupManagerTool } from '../tools/group-manager.js';
+export { aiOrchestratorTool } from '../tools/ai-orchestrator.js';
+export { ttsTextEnhancerTool } from '../tools/tts-enhancer.js';
+export { ttsClassifierTool } from '../tools/tts-classifier.js';
+export { textCleanerTool } from '../tools/text-cleaner.js';
 
 // Factory functions
 export {
@@ -45,11 +45,11 @@ export {
   getDispatcher,
   getLoadedDispatcher,
   resetDispatcher
-} from './factory.ts';
+} from './factory.js';
 
 // Re-export LongCat provider
 export {
   createLongCat,
   LongCatModels,
   type LongCatModel
-} from '../providers/longcat.ts';
+} from '../providers/longcat.js';

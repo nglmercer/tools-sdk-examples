@@ -5,23 +5,23 @@
  */
 
 // Core tools
-export { conversationalTool } from './conversational.ts';
-export { selectionTool } from './selection.ts';
-export { classificationTool } from './classification.ts';
-export { languageDetectionTool } from './language-detection.ts';
+export { conversationalTool } from './conversational.js';
+export { selectionTool } from './selection.js';
+export { classificationTool } from './classification.js';
+export { languageDetectionTool } from './language-detection.js';
 
 // Advanced tools
-export { SelfReferenceTool, createSelfReferenceTool } from './self-reference.ts';
-export { aiOrchestratorTool, setGlobalToolRegistry } from './ai-orchestrator.ts';
+export { SelfReferenceTool, createSelfReferenceTool } from './self-reference.js';
+export { aiOrchestratorTool, setGlobalToolRegistry } from './ai-orchestrator.js';
 
 // Processing tools
-export { queueTool } from './queue.ts';
-export { groupManagerTool } from './group-manager.ts';
+export { queueTool } from './queue.js';
+export { groupManagerTool } from './group-manager.js';
 
 // TTS tools
-export { ttsTextEnhancerTool } from './tts-enhancer.ts';
-export { ttsClassifierTool } from './tts-classifier.ts';
-export { textCleanerTool } from './text-cleaner.ts';
+export { ttsTextEnhancerTool } from './tts-enhancer.js';
+export { ttsClassifierTool } from './tts-classifier.js';
+export { textCleanerTool } from './text-cleaner.js';
 
 // Tool list for easy access
 export const TOOL_LIST = [

@@ -1,5 +1,5 @@
-import { Tool, ToolRegistry as IToolRegistry, VariableRecord } from '../types/index.ts';
-import { ToolBuilder } from './tool-builder.ts';
+import { Tool, ToolRegistry as IToolRegistry, VariableRecord } from '../types/index.js';
+import { ToolBuilder } from './tool-builder.js';
 
 /**
  * ToolRegistry - Centralized tool registry with auto-discovery and management

@@ -1,7 +1,7 @@
 import { z } from 'zod';
-import { Message, ConversationContext, StructuredResponse, ConversationContextSchema, MessageSchema } from '../types/index.ts';
-import { createLongCat } from '../providers/longcat.ts';
-import { envConfig } from '../utils/env-loader.ts';
+import { Message, ConversationContext, StructuredResponse, ConversationContextSchema, MessageSchema } from '../types/index.js';
+import { createLongCat } from '../providers/longcat.js';
+import { envConfig } from '../utils/env-loader.js';
 import { generateText } from 'ai';
 
 // Conversational tool schemas

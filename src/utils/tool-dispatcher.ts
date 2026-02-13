@@ -1,20 +1,20 @@
 import { z } from 'zod';
-import { Tool, DispatchInput, DispatchResult, VariableRecord, DispatchOptions, ExecutionMetadata, ToolRegistry as IToolRegistry } from '../types/index.ts';
-import { ToolRegistry } from './tool-registry.ts';
-import { ToolBuilder, ToolDecorators, ToolFactory } from './tool-builder.ts';
+import { Tool, DispatchInput, DispatchResult, VariableRecord, DispatchOptions, ExecutionMetadata, ToolRegistry as IToolRegistry } from '../types/index.js';
+import { ToolRegistry } from './tool-registry.js';
+import { ToolBuilder, ToolDecorators, ToolFactory } from './tool-builder.js';
 
 // Import all tools synchronously for default registration
-import { conversationalTool } from '../tools/conversational.ts';
-import { selectionTool } from '../tools/selection.ts';
-import { classificationTool } from '../tools/classification.ts';
-import { languageDetectionTool } from '../tools/language-detection.ts';
-import { SelfReferenceTool, createSelfReferenceTool } from '../tools/self-reference.ts';
-import { queueTool } from '../tools/queue.ts';
-import { groupManagerTool } from '../tools/group-manager.ts';
-import { aiOrchestratorTool, setGlobalToolRegistry } from '../tools/ai-orchestrator.ts';
-import { ttsTextEnhancerTool } from '../tools/tts-enhancer.ts';
-import { ttsClassifierTool } from '../tools/tts-classifier.ts';
-import { textCleanerTool } from '../tools/text-cleaner.ts';
+import { conversationalTool } from '../tools/conversational.js';
+import { selectionTool } from '../tools/selection.js';
+import { classificationTool } from '../tools/classification.js';
+import { languageDetectionTool } from '../tools/language-detection.js';
+import { SelfReferenceTool, createSelfReferenceTool } from '../tools/self-reference.js';
+import { queueTool } from '../tools/queue.js';
+import { groupManagerTool } from '../tools/group-manager.js';
+import { aiOrchestratorTool, setGlobalToolRegistry } from '../tools/ai-orchestrator.js';
+import { ttsTextEnhancerTool } from '../tools/tts-enhancer.js';
+import { ttsClassifierTool } from '../tools/tts-classifier.js';
+import { textCleanerTool } from '../tools/text-cleaner.js';
 
 /**
  * Enhanced ToolDispatcher - Uses ToolRegistry for better tool management
@@ -77,17 +77,17 @@ export class ToolDispatcher {
    */
   async loadDefaultTools(): Promise<void> {
     const toolModules = await Promise.all([
-      import('../tools/conversational.ts'),
-      import('../tools/selection.ts'),
-      import('../tools/classification.ts'),
-      import('../tools/language-detection.ts'),
-      import('../tools/self-reference.ts'),
-      import('../tools/queue.ts'),
-      import('../tools/group-manager.ts'),
-      import('../tools/ai-orchestrator.ts'),
-      import('../tools/tts-enhancer.ts'),
-      import('../tools/tts-classifier.ts'),
-      import('../tools/text-cleaner.ts')
+      import('../tools/conversational.js'),
+      import('../tools/selection.js'),
+      import('../tools/classification.js'),
+      import('../tools/language-detection.js'),
+      import('../tools/self-reference.js'),
+      import('../tools/queue.js'),
+      import('../tools/group-manager.js'),
+      import('../tools/ai-orchestrator.js'),
+      import('../tools/tts-enhancer.js'),
+      import('../tools/tts-classifier.js'),
+      import('../tools/text-cleaner.js')
     ]);
 
     for (const module of toolModules) {

@@ -8,7 +8,7 @@ export {
   ToolBuilder,
   ToolDecorators,
   ToolFactory
-} from './tool-builder.ts';
+} from './tool-builder.js';
 
 // Tool Registry
 export {
@@ -16,7 +16,7 @@ export {
   getGlobalRegistry,
   setGlobalRegistry,
   createRegistry
-} from './tool-registry.ts';
+} from './tool-registry.js';
 
 // Tool Importer
 export {
@@ -28,15 +28,15 @@ export {
   preloadTools,
   type ToolImporterOptions,
   type ImportedTool
-} from './tool-importer.ts';
+} from './tool-importer.js';
 
 // Tool Dispatcher
 export {
   ToolDispatcher
-} from './tool-dispatcher.ts';
+} from './tool-dispatcher.js';
 
 // Environment Loader
 export {
   envConfig,
   loadEnvVariables
-} from './env-loader.ts';
+} from './env-loader.js';

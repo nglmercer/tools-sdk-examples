@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { Group, GroupManagerOptions, GroupManagerResult, FilterCriteria } from '../types/index.ts';
+import { Group, GroupManagerOptions, GroupManagerResult, FilterCriteria } from '../types/index.js';
 
 // Group schema
 export const GroupSchema = z.object({
