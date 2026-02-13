@@ -28,7 +28,7 @@ describe('Autonomous Workflow', () => {
 
     it('should have diverse authors', () => {
       const comments = generateComments();
-      const authors = new Set(comments.map(c => c.author));
+      const authors = new Set(comments.map((c: Comment) => c.author));
       
       expect(authors.size).toBeGreaterThan(10);
     });
@@ -307,7 +307,7 @@ describe('Autonomous Workflow', () => {
       const comments = generateComments();
       
       const analyzedComments = await Promise.all(
-        comments.slice(0, 10).map(c => analyzeComment(c))
+        comments.slice(0, 10).map((c: Comment) => analyzeComment(c))
       );
 
       const result = await defaultDispatcher.dispatch({
@@ -401,10 +401,10 @@ describe('Autonomous Workflow', () => {
 
     it('should track analyzed comments', async () => {
       const comments = generateComments().slice(0, 5);
-      const analyzed = await Promise.all(comments.map(c => analyzeComment(c)));
+      const analyzed = await Promise.all(comments.map((c: Comment) => analyzeComment(c)));
 
       expect(analyzed).toHaveLength(5);
-      expect(analyzed.every(c => c.analysis && c.analysis.type)).toBe(true);
+      expect(analyzed.every((c: Comment & { analysis: CommentAnalysis }) => c.analysis && c.analysis.type)).toBe(true);
     });
   });
 
@@ -413,13 +413,13 @@ describe('Autonomous Workflow', () => {
       const comments = generateComments();
       
       const analyzed = await Promise.all(
-        comments.map(c => analyzeComment(c))
+        comments.map((c: Comment) => analyzeComment(c))
       );
 
       expect(analyzed).toHaveLength(20);
-      expect(analyzed.every(c => c.analysis.type)).toBe(true);
-      expect(analyzed.every(c => typeof c.analysis.priority === 'number')).toBe(true);
-      expect(analyzed.every(c => c.analysis.language)).toBe(true);
+      expect(analyzed.every((c: Comment & { analysis: CommentAnalysis }) => c.analysis.type)).toBe(true);
+      expect(analyzed.every((c: Comment & { analysis: CommentAnalysis }) => typeof c.analysis.priority === 'number')).toBe(true);
+      expect(analyzed.every((c: Comment & { analysis: CommentAnalysis }) => c.analysis.language)).toBe(true);
     });
 
     it('should handle random delays', async () => {

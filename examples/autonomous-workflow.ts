@@ -1,21 +1,150 @@
 import { generateText, tool } from 'ai';
 import { createLongCat, LongCatModels } from '../src/providers/longcat.ts';
-import { defaultDispatcher } from '../src/utils/tool-dispatcher.ts';
+import { 
+  ToolDispatcher, 
+  ToolBuilder, 
+  ToolRegistry, 
+  ToolDecorators
+} from '../src/index.ts';
 import { z } from 'zod';
 
 /**
- * Autonomous Comment Workflow Example
- * 
- * This example demonstrates an autonomous agent that:
- * 1. Receives 20 comments with only id, author, and content
- * 2. Uses tools to derive all other properties (type, priority, timestamp)
- * 3. Decides whether to respond immediately or wait for more messages
- * 4. Maintains conversation context
- * 5. Auto-verifies if there are more messages to handle
- * 6. Can batch responses or respond individually
+ * Autonomous Comment Workflow Example (Enhanced with ToolBuilder & ToolRegistry)
+ *
+ * This example demonstrates:
+ * - Using ToolBuilder to create custom tools with fluent API
+ * - Using ToolRegistry for better tool management
+ * - Using ToolDispatcher for dispatching tools
+ * - Event handling for tool execution
  */
 
-// Only basic Comment interface - all other properties derived from tools
+// ============================================
+// SECTION 1: Define Custom Tools with ToolBuilder
+// ============================================
+
+// Input schema for our custom sentiment analysis tool
+const SentimentInputSchema = z.object({
+  text: z.string().describe('The text to analyze'),
+  threshold: z.number().optional().default(0.5).describe('Confidence threshold')
+});
+
+// Create a custom sentiment analysis tool using ToolBuilder
+const sentimentTool = ToolBuilder.withSchema(
+  'sentiment-analysis',
+  'Analyzes the sentiment of text and extracts keywords',
+  SentimentInputSchema,
+  async (params) => {
+    const text = params.text.toLowerCase();
+    const positiveWords = ['great', 'amazing', 'awesome', 'love', 'nice', 'good', 'excellent', 'best', 'fantastic'];
+    const negativeWords = ['bad', 'terrible', 'awful', 'hate', 'worst', 'poor', 'broken', 'bug', 'issue', 'problem'];
+    
+    let positiveCount = 0;
+    let negativeCount = 0;
+    const keywords: string[] = [];
+    
+    for (const word of positiveWords) {
+      if (text.includes(word)) {
+        positiveCount++;
+        if (!keywords.includes(word)) keywords.push(word);
+      }
+    }
+    
+    for (const word of negativeWords) {
+      if (text.includes(word)) {
+        negativeCount++;
+        if (!keywords.includes(word)) keywords.push(word);
+      }
+    }
+    
+    const total = positiveCount + negativeCount;
+    const score = total === 0 ? 0 : (positiveCount - negativeCount) / total;
+    
+    let sentiment: 'positive' | 'negative' | 'neutral';
+    if (score > (params.threshold || 0.5)) sentiment = 'positive';
+    else if (score < -(params.threshold || 0.5)) sentiment = 'negative';
+    else sentiment = 'neutral';
+    
+    return {
+      sentiment,
+      score,
+      keywords
+    };
+  }
+).metadata({
+  version: '1.0.0',
+  category: 'nlp',
+  author: 'autonomous-workflow'
+}).build();
+
+// Create a priority scorer tool using ToolBuilder
+const priorityScorerTool = ToolBuilder.create(
+  'priority-scorer',
+  'Scores the priority of a comment based on keywords and patterns',
+  async (params: { content: string; author: string }) => {
+    const { content, author } = params;
+    const lowerContent = content.toLowerCase();
+    
+    // Priority scoring logic
+    const urgentKeywords = ['urgent', 'critical', 'asap', 'immediately', 'emergency', 'down', 'broken'];
+    const highKeywords = ['bug', 'issue', 'problem', 'error', 'help', 'need', 'important'];
+    const mediumKeywords = ['question', 'how', 'what', 'when', 'where', 'explain', 'can you'];
+    const lowKeywords = ['thanks', 'great', 'nice', 'good', 'love', 'amazing', 'awesome'];
+    
+    let score = 3; // Default medium priority
+    let matchedKeywords: string[] = [];
+    
+    if (urgentKeywords.some(kw => lowerContent.includes(kw))) {
+      score = 5;
+      matchedKeywords = urgentKeywords.filter(kw => lowerContent.includes(kw));
+    } else if (highKeywords.some(kw => lowerContent.includes(kw))) {
+      score = 4;
+      matchedKeywords = highKeywords.filter(kw => lowerContent.includes(kw));
+    } else if (mediumKeywords.some(kw => lowerContent.includes(kw))) {
+      score = 3;
+      matchedKeywords = mediumKeywords.filter(kw => lowerContent.includes(kw));
+    } else if (lowKeywords.some(kw => lowerContent.includes(kw))) {
+      score = 1;
+      matchedKeywords = lowKeywords.filter(kw => lowerContent.includes(kw));
+    }
+    
+    return {
+      priority: Math.min(5, Math.max(1, score)),
+      matchedKeywords,
+      reasoning: score >= 4 ? 'High priority detected' : score === 1 ? 'Low priority content' : 'Standard priority'
+    };
+  }
+).metadata({ version: '1.0.0' }).build();
+
+// ============================================
+// SECTION 2: Create Custom Registry
+// ============================================
+
+// Create a custom registry with our tools
+const customRegistry = new ToolRegistry()
+  .register('sentiment-analysis', sentimentTool)
+  .register('priority-scorer', priorityScorerTool)
+  .categorize('analysis', 'sentiment-analysis', 'priority-scorer');
+
+// ============================================
+// SECTION 3: Create Dispatcher with Custom Registry
+// ============================================
+
+const dispatcher = new ToolDispatcher(customRegistry);
+
+// Add event handlers for debugging
+dispatcher.on('beforeExecute', (data) => {
+  const { toolName } = data as { toolName: string };
+  console.log(`[Event] Executing: ${toolName}`);
+});
+
+dispatcher.on('afterExecute', (data) => {
+  const { toolName, executionTime } = data as { toolName: string; executionTime: number };
+  console.log(`[Event] Completed: ${toolName} in ${executionTime}ms`);
+});
+
+/**
+ * Only basic Comment interface - all other properties derived from tools
+ */
 interface Comment {
   id: string;
   author: string;
@@ -90,9 +219,30 @@ const randomDelay = (minMs: number = 100, maxMs: number = 2000): Promise<void> =
   return new Promise(resolve => setTimeout(resolve, delay));
 };
 
+// Analyze a comment using our custom sentiment tool
+async function analyzeCommentSentiment(content: string) {
+  const result = await dispatcher.dispatch({
+    toolName: 'sentiment-analysis',
+    parameters: {
+      text: content,
+      threshold: 0.3
+    }
+  });
+  return result;
+}
+
+// Tool: Determine priority using our custom priority scorer
+async function analyzeCommentPriority(content: string, author: string) {
+  const result = await dispatcher.dispatch({
+    toolName: 'priority-scorer',
+    parameters: { content, author }
+  });
+  return result;
+}
+
 // Tool: Analyze comment to derive type (using classification)
-async function analyzeCommentType(content: string): Promise<CommentAnalysis['type']> {
-  const result = await defaultDispatcher.dispatch({
+async function analyzeCommentType(content: string) {
+  const result = await dispatcher.dispatch({
     toolName: 'classification',
     parameters: {
       text: content,
@@ -100,93 +250,47 @@ async function analyzeCommentType(content: string): Promise<CommentAnalysis['typ
       confidenceThreshold: 0.3
     }
   });
-
-  return ((result.result as { category?: CommentAnalysis['type'] })?.category) || 'statement';
+  return (result.result as { category?: string })?.category || 'statement';
 }
 
 // Tool: Detect language (using language-detection)
-async function analyzeLanguage(content: string): Promise<string> {
-  const result = await defaultDispatcher.dispatch({
+async function analyzeLanguage(content: string) {
+  const result = await dispatcher.dispatch({
     toolName: 'language-detection',
     parameters: {
       text: content,
       supportedLanguages: ['en', 'es', 'fr', 'de', 'it', 'pt', 'zh', 'ja', 'ko']
     }
   });
-
-  return ((result.result as { language?: string })?.language) || 'en';
-}
-
-// Tool: Determine priority (using selection based on keywords)
-async function analyzePriority(content: string): Promise<number> {
-  const keywords = {
-    urgent: ['urgent', 'critical', 'asap', 'immediately', 'emergency', 'down', 'broken'],
-    high: ['bug', 'issue', 'problem', 'error', 'help', 'need'],
-    medium: ['question', 'how', 'what', 'when', 'where', 'explain'],
-    low: ['thanks', 'great', 'nice', 'good', 'love', 'amazing']
-  };
-
-  const lowerContent = content.toLowerCase();
-
-  // Count keyword matches
-  let urgentCount = 0, highCount = 0, mediumCount = 0, lowCount = 0;
-
-  for (const word of keywords.urgent) if (lowerContent.includes(word)) urgentCount++;
-  for (const word of keywords.high) if (lowerContent.includes(word)) highCount++;
-  for (const word of keywords.medium) if (lowerContent.includes(word)) mediumCount++;
-  for (const word of keywords.low) if (lowerContent.includes(word)) lowCount++;
-
-  // Select based on counts using selection tool
-  const options = [
-    { id: 'urgent', score: urgentCount * 5 },
-    { id: 'high', score: highCount * 3 },
-    { id: 'medium', score: mediumCount * 2 },
-    { id: 'low', score: lowCount }
-  ];
-
-  const result = await defaultDispatcher.dispatch({
-    toolName: 'selection',
-    parameters: {
-      type: 'map',
-      data: options
-    }
-  });
-
-  const selected = ((result.result as { selectedItem?: { id?: string } })?.selectedItem?.id) || 'medium';
-
-  // Map to priority 1-5
-  const priorityMap: Record<string, number> = {
-    urgent: 5,
-    high: 4,
-    medium: 3,
-    low: 1
-  };
-
-  return priorityMap[selected] || 3;
+  return (result.result as { language?: string })?.language || 'en';
 }
 
 // Analyze a comment using all tools
-async function analyzeComment(comment: Comment): Promise<Comment & { analysis: CommentAnalysis }> {
-  const [type, language, priority] = await Promise.all([
+async function analyzeComment(comment: Comment) {
+  const [type, language, sentimentResult, priorityResult] = await Promise.all([
     analyzeCommentType(comment.content),
     analyzeLanguage(comment.content),
-    analyzePriority(comment.content)
+    analyzeCommentSentiment(comment.content),
+    analyzeCommentPriority(comment.content, comment.author)
   ]);
+
+  const sentimentScore = (sentimentResult.result as { score?: number })?.score || 0;
+  const priority = ((priorityResult.result as { priority?: number })?.priority) || 3;
 
   return {
     ...comment,
     analysis: {
-      type,
+      type: type as CommentAnalysis['type'],
       language,
       priority,
-      confidence: 0.7 // Could be calculated from tool results
+      confidence: sentimentScore
     }
   };
 }
 
 // Convert tools to AI SDK format
 function convertToAISDKTool(toolName: string) {
-  const toolInfo = defaultDispatcher.getToolInfo(toolName);
+  const toolInfo = dispatcher.getToolInfo(toolName);
   
   if (!toolInfo) {
     throw new Error(`Tool ${toolName} not found`);
@@ -196,7 +300,7 @@ function convertToAISDKTool(toolName: string) {
     description: toolInfo.description,
     parameters: toolInfo.schema,
     execute: async (params: Record<string, unknown>) => {
-      const result = await defaultDispatcher.dispatch({
+      const result = await dispatcher.dispatch({
         toolName,
         parameters: params,
         options: {
@@ -221,7 +325,6 @@ async function makeDecision(
   context: WorkflowState['context']
 ): Promise<WorkflowDecision> {
   const { type, priority } = analyzedComment.analysis;
-  const content = analyzedComment.content;
 
   // High priority items should be responded immediately
   if (priority >= 4) {
@@ -245,7 +348,6 @@ async function makeDecision(
 
   // Greetings and simple statements can be batched
   if (type === 'greeting' || type === 'statement') {
-    // If we've accumulated enough, batch them
     if (pendingCount >= context.batchThreshold) {
       return {
         commentId: analyzedComment.id,
@@ -254,7 +356,6 @@ async function makeDecision(
         timestamp: Date.now()
       };
     }
-    // Otherwise wait for more
     return {
       commentId: analyzedComment.id,
       decision: 'wait',
@@ -263,7 +364,6 @@ async function makeDecision(
     };
   }
 
-  // Default: wait
   return {
     commentId: analyzedComment.id,
     decision: 'wait',
@@ -280,8 +380,7 @@ async function processComment(
   console.log(`\n📝 Processing from ${analyzedComment.author}: "${analyzedComment.content}"`);
   console.log(`   🔍 Analysis: type=${analyzedComment.analysis.type}, priority=${analyzedComment.analysis.priority}/5, lang=${analyzedComment.analysis.language}`);
   
-  // Get queue stats
-  const queueStats = await defaultDispatcher.dispatch({
+  const queueStats = await dispatcher.dispatch({
     toolName: 'queue',
     parameters: { action: 'stats' }
   });
@@ -289,7 +388,6 @@ async function processComment(
   const pendingCount = state.pendingQueue.length + (((queueStats.result as { stats?: { pending?: number } })?.stats?.pending) || 0);
   console.log(`   📊 Pending queue: ${pendingCount} items`);
 
-  // Make decision
   const decision = await makeDecision(
     analyzedComment,
     pendingCount,
@@ -300,11 +398,9 @@ async function processComment(
   console.log(`   🎯 Decision: ${decision.decision.toUpperCase()}`);
   console.log(`   💭 Reason: ${decision.reason}`);
 
-  // Process based on decision
   switch (decision.decision) {
     case 'respond_now':
-      // Use conversational tool for response
-      const conversationResult = await defaultDispatcher.dispatch({
+      const conversationResult = await dispatcher.dispatch({
         toolName: 'conversational',
         parameters: {
           message: `[${analyzedComment.analysis.type.toUpperCase()}] ${analyzedComment.content}`,
@@ -315,7 +411,6 @@ async function processComment(
         }
       });
 
-      // Extract response and structured data
       const structuredData = (conversationResult.result as { structured?: { cleanText?: string; lang?: string } })?.structured;
       const response = structuredData?.cleanText || 
         ((conversationResult.result as { response?: string })?.response) ||
@@ -323,10 +418,8 @@ async function processComment(
       
       const detectedLang = structuredData?.lang || 'unknown';
       
-      // Log structured response for TTS
       console.log(`   🔊 TTS Data: lang="${detectedLang}", cleanText="${response.substring(0, 60)}..."`);
       
-      // Update context
       state.context.messages.push({
         id: analyzedComment.id,
         role: 'user',
@@ -341,21 +434,18 @@ async function processComment(
         timestamp: Date.now()
       });
 
-      // Keep only recent messages
       if (state.context.messages.length > state.context.maxHistory * 2) {
         state.context.messages = state.context.messages.slice(-state.context.maxHistory * 2);
       }
 
-      // Add to processed
       state.processedQueue.push(analyzedComment);
 
       return { response, updatedState: state };
 
     case 'wait':
-      // Add to pending queue
       state.pendingQueue.push(analyzedComment);
       
-      await defaultDispatcher.dispatch({
+      await dispatcher.dispatch({
         toolName: 'queue',
         parameters: {
           action: 'enqueue',
@@ -370,10 +460,9 @@ async function processComment(
       return { response: `[QUEUED] Will respond later: "${analyzedComment.content}"`, updatedState: state };
 
     case 'batch':
-      // Add to pending for batch processing
       state.pendingQueue.push(analyzedComment);
       
-      await defaultDispatcher.dispatch({
+      await dispatcher.dispatch({
         toolName: 'queue',
         parameters: {
           action: 'enqueue',
@@ -401,8 +490,7 @@ async function processBatch(state: WorkflowState): Promise<WorkflowState> {
   const batchTime = Date.now() - state.batchStartTime;
   console.log(`\n🔄 Processing batch of ${state.pendingQueue.length} comments (batch duration: ${batchTime}ms)...`);
 
-  // Use group manager to organize batch by type
-  const groupResult = await defaultDispatcher.dispatch({
+  const groupResult = await dispatcher.dispatch({
     toolName: 'group-manager',
     parameters: {
       action: 'classify',
@@ -413,10 +501,8 @@ async function processBatch(state: WorkflowState): Promise<WorkflowState> {
     }
   });
 
-  // Process each pending comment
   for (const analyzedComment of state.pendingQueue) {
-    // Generate batch response
-    const batchResponse = await defaultDispatcher.dispatch({
+    const batchResponse = await dispatcher.dispatch({
       toolName: 'conversational',
       parameters: {
         message: `[BATCH] Response to: "${analyzedComment.content}"`,
@@ -427,7 +513,6 @@ async function processBatch(state: WorkflowState): Promise<WorkflowState> {
       }
     });
 
-    // Update context
     state.context.messages.push({
       id: analyzedComment.id,
       role: 'user',
@@ -438,11 +523,10 @@ async function processBatch(state: WorkflowState): Promise<WorkflowState> {
     state.processedQueue.push(analyzedComment);
   }
 
-  // Clear pending
   const processedCount = state.pendingQueue.length;
   state.pendingQueue = [];
 
-  await defaultDispatcher.dispatch({
+  await dispatcher.dispatch({
     toolName: 'queue',
     parameters: {
       action: 'clear',
@@ -454,21 +538,18 @@ async function processBatch(state: WorkflowState): Promise<WorkflowState> {
 
   console.log(`✅ Batch processed: ${processedCount} comments`);
 
-  // Reset batch timer
   state.batchStartTime = Date.now();
 
   return state;
 }
 
-// Check if there are more comments to process (auto-verification)
+// Check if there are more comments to process
 async function checkPendingComments(state: WorkflowState): Promise<boolean> {
-  // Check in-memory queue
   if (state.pendingQueue.length > 0) {
     return true;
   }
 
-  // Check dispatcher's internal queue
-  const queueStats = await defaultDispatcher.dispatch({
+  const queueStats = await dispatcher.dispatch({
     toolName: 'queue',
     parameters: { action: 'stats' }
   });
@@ -499,127 +580,72 @@ async function runAutonomousWorkflow() {
     batchStartTime: Date.now()
   };
 
-  console.log(`\n📨 Generated ${state.comments.length} comments for processing`);
+  console.log('\n📨 Generated 20 comments for processing\n');
 
-  // Analyze all comments first (using tools)
-  console.log('\n🔍 Analyzing all comments with tools...');
-  console.log('   Using: classification (type), language-detection, selection (priority)');
+  // Analyze all comments using tools (parallel execution)
+  console.log('🔍 Analyzing all comments with tools...');
+  console.log('   Using: classification, language-detection, selection, sentiment-analysis, priority-scorer\n');
+
+  const startTime = Date.now();
   
+  // Analyze all comments
   for (const comment of state.comments) {
+    await randomDelay(50, 300);
     const analyzed = await analyzeComment(comment);
     state.analyzedComments.push(analyzed);
+    console.log(`   📝 Analyzed: "${comment.content.substring(0, 40)}..."`);
   }
 
-  // Show analysis summary
-  console.log('\n📊 Analysis Summary:');
-  const typeCounts = state.analyzedComments.reduce((acc, c) => {
-    acc[c.analysis.type] = (acc[c.analysis.type] || 0) + 1;
-    return acc;
-  }, {} as Record<string, number>);
+  const analysisTime = Date.now() - startTime;
+  console.log(`\n✅ Analyzed ${state.comments.length} comments in ${analysisTime}ms\n`);
 
-  const priorityCounts = state.analyzedComments.reduce((acc, c) => {
-    const p = c.analysis.priority;
-    acc[p] = (acc[p] || 0) + 1;
-    return acc;
-  }, {} as Record<number, number>);
+  // Process each comment
+  for (const analyzedComment of state.analyzedComments) {
+    await randomDelay(100, 500);
+    await processComment(analyzedComment, state);
 
-  console.log('   Types:', Object.entries(typeCounts).map(([k, v]) => `${k}: ${v}`).join(', '));
-  console.log('   Priorities:', Object.entries(priorityCounts).map(([k, v]) => `P${k}: ${v}`).join(', '));
-
-  // Process comments with random delays
-  let commentIndex = 0;
-  
-  console.log('\n' + '='.repeat(60));
-  console.log('📨 Processing comments (with random delays)...');
-  console.log('='.repeat(60));
-
-  while (commentIndex < state.analyzedComments.length) {
-    // Random delay between comments
-    await randomDelay(300, 1200);
-
-    // Get next comment
-    const analyzedComment = state.analyzedComments[commentIndex];
-    commentIndex++;
-
-    console.log(`\n${'-'.repeat(60)}`);
-    console.log(`📨 Comment ${commentIndex}/20 from ${analyzedComment.author}`);
-
-    // Process comment
-    const { response, updatedState } = await processComment(analyzedComment, state);
-    Object.assign(state, updatedState);
-    
-    console.log(`   💬 ${response}`);
-
-    // Auto-process batch if threshold reached
+    // Process batch if threshold reached
     if (state.pendingQueue.length >= state.context.batchThreshold) {
-      console.log(`\n⚡ Batch threshold reached (${state.pendingQueue.length}/${state.context.batchThreshold})`);
-      const updatedState = await processBatch(state);
-      Object.assign(state, updatedState);
+      await processBatch(state);
     }
   }
 
-  // Process any remaining pending comments
+  // Check for remaining comments
   const hasMore = await checkPendingComments(state);
   
-  if (hasMore || state.pendingQueue.length > 0) {
-    console.log(`\n${'='.repeat(60)}`);
-    console.log(`🔄 Processing ${state.pendingQueue.length} remaining comments...`);
-    const updatedState = await processBatch(state);
-    Object.assign(state, updatedState);
+  if (hasMore) {
+    console.log('\n🔄 Processing remaining batched comments...');
+    await processBatch(state);
   }
 
-  // Final verification
-  console.log(`\n${'='.repeat(60)}`);
-  console.log('✅ Verification:');
-  
-  const allProcessed = state.processedQueue.length === state.analyzedComments.length;
-  const noPending = state.pendingQueue.length === 0;
-  const allDecisionsMade = state.decisions.length === state.analyzedComments.length;
+  // Print summary
+  console.log('\n📊 Analysis Summary:');
+  const typeCount: Record<string, number> = {};
+  const priorityCount: Record<string, number> = {};
 
-  console.log(`   ✓ All comments processed: ${allProcessed ? 'YES' : 'NO'} (${state.processedQueue.length}/${state.analyzedComments.length})`);
-  console.log(`   ✓ No pending comments: ${noPending ? 'YES' : 'NO'}`);
-  console.log(`   ✓ All decisions made: ${allDecisionsMade ? 'YES' : 'NO'} (${state.decisions.length}/20)`);
-  console.log(`   ✓ Context maintained: ${state.context.messages.length > 0 ? 'YES' : 'NO'}`);
-
-  // Summary
-  console.log(`\n${'='.repeat(60)}`);
-  console.log('📊 Workflow Summary');
-  console.log('='.repeat(60));
-  console.log(`Total comments received: ${state.comments.length}`);
-  console.log(`Comments analyzed: ${state.analyzedComments.length}`);
-  console.log(`Comments processed: ${state.processedQueue.length}`);
-  console.log(`Comments pending: ${state.pendingQueue.length}`);
-
-  // Decision breakdown
-  const decisionBreakdown = state.decisions.reduce((acc, d) => {
-    acc[d.decision] = (acc[d.decision] || 0) + 1;
-    return acc;
-  }, {} as Record<string, number>);
-  
-  console.log('\n🎯 Decision Breakdown:');
-  console.log(`  - Respond Now: ${decisionBreakdown['respond_now'] || 0}`);
-  console.log(`  - Wait: ${decisionBreakdown['wait'] || 0}`);
-  console.log(`  - Batch: ${decisionBreakdown['batch'] || 0}`);
-
-  // Sample decisions
-  console.log('\n📝 Sample Decisions:');
-  const sampleDecisions = state.decisions.slice(0, 5);
-  for (const d of sampleDecisions) {
-    const comment = state.analyzedComments.find(c => c.id === d.commentId);
-    console.log(`  - ${comment?.author || d.commentId}: ${d.decision.toUpperCase()}`);
-    console.log(`    "${comment?.content.substring(0, 40)}..."`);
+  for (const analyzed of state.analyzedComments) {
+    const type = analyzed.analysis.type;
+    const priority = analyzed.analysis.priority;
+    typeCount[type] = (typeCount[type] || 0) + 1;
+    priorityCount[`P${priority}`] = (priorityCount[`P${priority}`] || 0) + 1;
   }
 
-  console.log('\n🎉 Autonomous workflow completed successfully!');
-  console.log('='.repeat(60));
+  console.log('   Types:', Object.entries(typeCount).map(([type, count]) => `${type}: ${count}`).join(', '));
+  console.log('   Priorities:', Object.entries(priorityCount).map(([p, count]) => `${count} ${p}`).join(', '));
+
+  console.log('\n🏁 Workflow completed!');
+  console.log(`   Total comments: ${state.comments.length}`);
+  console.log(`   Processed: ${state.processedQueue.length}`);
+  console.log(`   Pending: ${state.pendingQueue.length}`);
+  console.log(`   Decisions: ${state.decisions.length}`);
 
   return state;
 }
 
-// Export for testing
+// Export functions for testing
 export {
-  generateComments,
   runAutonomousWorkflow,
+  generateComments,
   analyzeComment,
   makeDecision,
   type Comment,

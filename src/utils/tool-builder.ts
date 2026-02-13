@@ -120,35 +120,33 @@ export class ToolBuilder<TParams = unknown, TResult = unknown> {
   }
 
   /**
-   * Create a tool from a simple handler function
+   * Create a tool from a simple handler function (returns builder for chaining)
    */
   static create<TParams = unknown, TResult = unknown>(
     name: string,
     description: string,
     handler: (params: TParams) => Promise<TResult>
-  ): Tool<TParams, TResult> {
+  ): ToolBuilder<TParams, TResult> {
     return new ToolBuilder<TParams, TResult>()
       .name(name)
       .description(description)
-      .handler(handler)
-      .build();
+      .handler(handler);
   }
 
   /**
-   * Create a tool with schema from a handler function
+   * Create a tool with schema (returns builder for chaining)
    */
   static withSchema<TParams = unknown, TResult = unknown>(
     name: string,
     description: string,
     schema: z.ZodSchema<TParams>,
     handler: (params: TParams) => Promise<TResult>
-  ): Tool<TParams, TResult> {
+  ): ToolBuilder<TParams, TResult> {
     return new ToolBuilder<TParams, TResult>()
       .name(name)
       .description(description)
       .schema(schema)
-      .handler(handler)
-      .build();
+      .handler(handler);
   }
 }
 
@@ -287,14 +285,16 @@ export const ToolFactory = {
    * Create a simple passthrough tool
    */
   passthrough<T = unknown>(name: string, description: string): Tool<T, T> {
-    return ToolBuilder.create(name, description, async (params: T) => params);
+    const builder = ToolBuilder.create<T, T>(name, description, async (params: T) => params);
+    return builder.build();
   },
 
   /**
    * Create a constant value tool
    */
   constant<T = unknown>(name: string, description: string, value: T): Tool<unknown, T> {
-    return ToolBuilder.create(name, description, async () => value);
+    const builder = ToolBuilder.create<unknown, T>(name, description, async () => value);
+    return builder.build();
   },
 
   /**
@@ -303,9 +303,10 @@ export const ToolFactory = {
   transform<TInput = unknown, TOutput = unknown>(
     name: string,
     description: string,
-    transform: (input: TInput) => TOutput | Promise<TOutput>
+    transformFn: (input: TInput) => TOutput | Promise<TOutput>
   ): Tool<TInput, TOutput> {
-    return ToolBuilder.create(name, description, async (params) => transform(params));
+    const builder = ToolBuilder.create<TInput, TOutput>(name, description, async (params) => transformFn(params));
+    return builder.build();
   },
 
   /**
@@ -318,9 +319,10 @@ export const ToolFactory = {
     onTrue: (params: TParams) => TResult | Promise<TResult>,
     onFalse: (params: TParams) => TResult | Promise<TResult>
   ): Tool<TParams, TResult> {
-    return ToolBuilder.create(name, description, async (params) => {
+    const builder = ToolBuilder.create<TParams, TResult>(name, description, async (params) => {
       return condition(params) ? onTrue(params) : onFalse(params);
     });
+    return builder.build();
   },
 
   /**
@@ -331,6 +333,7 @@ export const ToolFactory = {
     description: string,
     processor: (items: TInput[]) => Promise<TOutput[]>
   ): Tool<{ items: TInput[] }, TOutput[]> {
-    return ToolBuilder.create(name, description, async (params) => processor(params.items));
+    const builder = ToolBuilder.create<{ items: TInput[] }, TOutput[]>(name, description, async (params) => processor(params.items));
+    return builder.build();
   }
 };
