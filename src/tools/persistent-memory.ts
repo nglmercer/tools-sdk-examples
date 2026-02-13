@@ -131,7 +131,7 @@ export class PersistentMemory {
     this.config = {
       dbPath: config.dbPath || './data/semantic-memory',
       embeddingModel: config.embeddingModel || 'mixedbread-ai/mxbai-embed-large-v1',
-      dtype: config.dtype || 'fp32',
+      dtype: config.dtype || 'q8',
       maxEntries: config.maxEntries ?? 1000,
       similarityThreshold: config.similarityThreshold ?? 0.5,
       maxSearchResults: config.maxSearchResults ?? 5,
@@ -305,13 +305,17 @@ export class PersistentMemory {
   }
 
   /**
-   * Generate embedding for text with caching
+   * Generate embedding for text with caching (LRU eviction)
    */
   private async getEmbedding(text: string): Promise<number[]> {
     // Check embedding cache first
     const cacheKey = text.toLowerCase().trim();
     if (this.config.enableEmbeddingCache && this.embeddingCache.has(cacheKey)) {
-      return this.embeddingCache.get(cacheKey)!;
+      // LRU: Move to end (most recently used) by deleting and re-adding
+      const cached = this.embeddingCache.get(cacheKey)!;
+      this.embeddingCache.delete(cacheKey);
+      this.embeddingCache.set(cacheKey, cached);
+      return cached;
     }
     
     if (!this.extractor) {
@@ -323,7 +327,7 @@ export class PersistentMemory {
     
     // Cache the embedding
     if (this.config.enableEmbeddingCache) {
-      // Evict oldest if cache is full
+      // Evict oldest (first entry) if cache is full
       if (this.embeddingCache.size >= this.embeddingCacheMaxSize) {
         const firstKey = this.embeddingCache.keys().next().value;
         if (firstKey) this.embeddingCache.delete(firstKey);
@@ -343,26 +347,29 @@ export class PersistentMemory {
     }
 
     const entries = Array.from(this.cache.values());
-    const toDelete: string[] = [];
+    const toDelete: Set<string> = new Set(); // Use Set for O(1) lookups
     const threshold = this.config.duplicateThreshold;
     const maxDupes = this.config.maxDuplicates;
 
     // Group similar entries by content similarity
     for (let i = 0; i < entries.length; i++) {
-      if (toDelete.includes(entries[i].id)) continue;
+      if (toDelete.has(entries[i].id)) continue;
       
       const similar: typeof entries = [entries[i]];
+      const embeddingI = entries[i].embedding;
+      
+      // Skip if no embedding
+      if (!embeddingI) continue;
       
       for (let j = i + 1; j < entries.length; j++) {
-        if (toDelete.includes(entries[j].id)) continue;
+        if (toDelete.has(entries[j].id)) continue;
         
         // Check if same role and similar content
         if (entries[i].role !== entries[j].role) continue;
         
         // Calculate similarity
-        const embeddingI = entries[i].embedding;
         const embeddingJ = entries[j].embedding;
-        if (embeddingI && embeddingJ) {
+        if (embeddingJ) {
           const similarity = cos_sim(embeddingI, embeddingJ);
           
           if (similarity >= threshold) {
@@ -378,7 +385,7 @@ export class PersistentMemory {
         // Mark excess for deletion
         const excess = similar.slice(maxDupes);
         for (const entry of excess) {
-          toDelete.push(entry.id);
+          toDelete.add(entry.id);
         }
       }
     }
@@ -472,23 +479,13 @@ export class PersistentMemory {
     return entry;
   }
 
+
   /**
    * Assess importance of a memory entry using heuristics
    */
   private assessImportance(content: string, role: MemoryEntry['role']): number {
     let importance = 0.5;
-    
-    // Personal information tends to be more important
-    const personalKeywords = [
-      'nombre', 'me llamo', 'trabajo', ' vivo', ' gusta', ' prefiero',
-      '我叫', 'I am', 'my name', 'I work', 'I like', 'I prefer',
-      'mi trabajo', 'mi casa', 'mi familia', 'my family', 'my job'
-    ];
-    for (const keyword of personalKeywords) {
-      if (content.toLowerCase().includes(keyword.toLowerCase())) {
-        importance += 0.2;
-      }
-    }
+
     
     // Questions might indicate important context
     if (content.includes('?')) {

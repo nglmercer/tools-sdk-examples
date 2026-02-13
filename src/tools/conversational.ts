@@ -41,6 +41,19 @@ const longcat = envConfig.api_key ? createLongCat({
 
 console.log(`Conversational tool: LongCat initialized = ${!!longcat}`);
 
+// Cache the system prompt to avoid recreation
+const SYSTEM_PROMPT = `You are a friendly, helpful assistant with a warm personality. 
+
+Your response will be processed for text-to-speech (TTS), so:
+- Use plain paragraphs, minimal bullet points
+- Keep it conversational and natural
+- Be concise but complete, under 250 words
+- Avoid excessive emojis or special formatting`;
+
+// Pre-compiled regex for structured response parsing
+const STRUCTURED_RESPONSE_REGEX = /\{["']lang["']:\s*["']?([^"'\}]+)["']?\s*,\s*["']cleanText["']:\s*["']([^"']+)["']\}/;
+const ALT_STRUCTURED_RESPONSE_REGEX = /\{"lang":\s*"([^"]+)",\s*"cleanText":\s*"([^"]+)"\}/;
+
 // Conversational tool implementation
 export const conversationalTool = {
   name: 'conversational',
@@ -102,19 +115,14 @@ async function callLongCatAPI(
     throw new Error('LongCat client not initialized');
   }
 
-  // Build conversation history
-  const systemPrompt = `You are a friendly, helpful assistant with a warm personality. 
-
-Your response will be processed for text-to-speech (TTS), so:
-- Use plain paragraphs, minimal bullet points
-- Keep it conversational and natural
-- Be concise but complete, under 250 words
-- Avoid excessive emojis or special formatting`;
-
+  // Build conversation history - use constant system prompt
   const messages: Array<{ role: 'user' | 'assistant' | 'system'; content: string }> = [];
   
   if (context?.messages) {
-    for (const msg of context.messages.slice(-6)) {
+    // Use slice with negative index for better performance
+    const recentMessages = context.messages.slice(-6);
+    for (let i = 0; i < recentMessages.length; i++) {
+      const msg = recentMessages[i];
       messages.push({
         role: msg.role,
         content: msg.content
@@ -128,7 +136,7 @@ Your response will be processed for text-to-speech (TTS), so:
   // Call LongCat API using generateText
   const result = await generateText({
     model: longcat.model(longcat.defaultModel),
-    system: systemPrompt,
+    system: SYSTEM_PROMPT,
     messages,
     maxOutputTokens: 400,
     temperature: 0.8,
@@ -154,8 +162,8 @@ Your response will be processed for text-to-speech (TTS), so:
 
 // Parse the structured response from AI
 function parseStructuredResponse(text: string): StructuredResponse | null {
-  // Try to find JSON at the end
-  const jsonMatch = text.match(/\{["']lang["']:\s*["']?([^"'\}]+)["']?\s*,\s*["']cleanText["']:\s*["']([^"']+)["']\}/);
+  // Try to find JSON at the end using pre-compiled regex
+  const jsonMatch = text.match(STRUCTURED_RESPONSE_REGEX);
   
   if (jsonMatch) {
     return {
@@ -164,8 +172,8 @@ function parseStructuredResponse(text: string): StructuredResponse | null {
     };
   }
   
-  // Try alternative formats
-  const altMatch = text.match(/\{"lang":\s*"([^"]+)",\s*"cleanText":\s*"([^"]+)"\}/);
+  // Try alternative formats using pre-compiled regex
+  const altMatch = text.match(ALT_STRUCTURED_RESPONSE_REGEX);
   if (altMatch) {
     return {
       lang: altMatch[1].trim(),
@@ -210,27 +218,38 @@ function updateConversationContext(
 ): ConversationContext {
   const messages = context?.messages || [];
   const maxHistory = context?.maxHistory || 10;
+  const now = Date.now();
   
-  const newMessages: Message[] = [
-    ...messages,
+  // Pre-calculate new length to avoid unnecessary operations
+  const newLength = messages.length + 2;
+  
+  // Only create new array if we need to trim, otherwise push to existing
+  let newMessages: Message[];
+  
+  if (newLength > maxHistory) {
+    // Slice to keep only the messages we need, then add new ones
+    const startIndex = newLength - maxHistory;
+    newMessages = messages.slice(startIndex);
+  } else {
+    // Copy existing messages
+    newMessages = [...messages];
+  }
+  
+  // Add new messages
+  newMessages.push(
     {
-      id: `msg_${Date.now()}`,
+      id: `msg_${now}`,
       role: 'user',
       content: userMessage,
-      timestamp: Date.now()
+      timestamp: now
     },
     {
-      id: `msg_${Date.now() + 1}`,
+      id: `msg_${now + 1}`,
       role: 'assistant',
       content: assistantResponse,
-      timestamp: Date.now() + 1
+      timestamp: now + 1
     }
-  ];
-  
-  // Keep only the most recent messages up to maxHistory
-  if (newMessages.length > maxHistory) {
-    newMessages.splice(0, newMessages.length - maxHistory);
-  }
+  );
   
   return {
     messages: newMessages,

@@ -78,7 +78,7 @@ export class SemanticMemory {
   constructor(config: SemanticMemoryConfig = {}) {
     this.config = {
       model: config.model || 'mixedbread-ai/mxbai-embed-large-v1',
-      dtype: config.dtype || 'fp32',
+      dtype: config.dtype || 'q8',
       maxEntries: config.maxEntries ?? 1000,
       similarityThreshold: config.similarityThreshold ?? 0.5,
       maxSearchResults: config.maxSearchResults ?? 5,
