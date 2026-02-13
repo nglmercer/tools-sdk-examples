@@ -1,5 +1,12 @@
 import { describe, it, expect, beforeEach } from 'vitest';
-import { generateComments, analyzeComment, type Comment, type CommentAnalysis, type WorkflowState } from '../../examples/autonomous-workflow.ts';
+import { 
+  generateComments, 
+  analyzeComment, 
+  createWorkflowDispatcher,
+  type Comment, 
+  type CommentAnalysis, 
+  type WorkflowState 
+} from '../../examples/autonomous-workflow.ts';
 import { defaultDispatcher } from '../../src/utils/tool-dispatcher.ts';
 
 /**
@@ -7,6 +14,9 @@ import { defaultDispatcher } from '../../src/utils/tool-dispatcher.ts';
  * Tests for the autonomous comment processing workflow
  */
 describe('Autonomous Workflow', () => {
+  // Create a workflow dispatcher for tests that need custom tools
+  const workflowDispatcher = createWorkflowDispatcher();
+
   describe('Comment Generation', () => {
     it('should generate exactly 20 comments', () => {
       const comments = generateComments();
@@ -48,7 +58,7 @@ describe('Autonomous Workflow', () => {
       const comments = generateComments();
       
       for (const comment of comments.slice(0, 3)) {
-        const analyzed = await analyzeComment(comment);
+        const analyzed = await analyzeComment(workflowDispatcher, comment);
         
         expect(analyzed).toHaveProperty('analysis');
         expect(analyzed.analysis).toHaveProperty('type');
@@ -60,7 +70,7 @@ describe('Autonomous Workflow', () => {
       const comments = generateComments();
       
       for (const comment of comments.slice(0, 3)) {
-        const analyzed = await analyzeComment(comment);
+        const analyzed = await analyzeComment(workflowDispatcher, comment);
         
         expect(analyzed.analysis.priority).toBeGreaterThanOrEqual(1);
         expect(analyzed.analysis.priority).toBeLessThanOrEqual(5);
@@ -71,7 +81,7 @@ describe('Autonomous Workflow', () => {
       const comments = generateComments();
       
       for (const comment of comments.slice(0, 3)) {
-        const analyzed = await analyzeComment(comment);
+        const analyzed = await analyzeComment(workflowDispatcher, comment);
         
         expect(analyzed.analysis.language).toBeDefined();
         expect(typeof analyzed.analysis.language).toBe('string');
@@ -82,7 +92,7 @@ describe('Autonomous Workflow', () => {
       const comments = generateComments();
       
       for (const comment of comments) {
-        const analyzed = await analyzeComment(comment);
+        const analyzed = await analyzeComment(workflowDispatcher, comment);
         
         expect(analyzed.id).toBe(comment.id);
         expect(analyzed.author).toBe(comment.author);
@@ -245,7 +255,7 @@ describe('Autonomous Workflow', () => {
     });
 
     it('should enqueue analyzed comments', async () => {
-      const analyzed = await analyzeComment({
+      const analyzed = await analyzeComment(workflowDispatcher, {
         id: 'test1',
         author: 'TestUser',
         content: 'Hello, I need help'
@@ -307,7 +317,7 @@ describe('Autonomous Workflow', () => {
       const comments = generateComments();
       
       const analyzedComments = await Promise.all(
-        comments.slice(0, 10).map((c: Comment) => analyzeComment(c))
+        comments.slice(0, 10).map((c: Comment) => analyzeComment(workflowDispatcher, c))
       );
 
       const result = await defaultDispatcher.dispatch({
@@ -401,7 +411,7 @@ describe('Autonomous Workflow', () => {
 
     it('should track analyzed comments', async () => {
       const comments = generateComments().slice(0, 5);
-      const analyzed = await Promise.all(comments.map((c: Comment) => analyzeComment(c)));
+      const analyzed = await Promise.all(comments.map((c: Comment) => analyzeComment(workflowDispatcher, c)));
 
       expect(analyzed).toHaveLength(5);
       expect(analyzed.every((c: Comment & { analysis: CommentAnalysis }) => c.analysis && c.analysis.type)).toBe(true);
@@ -413,7 +423,7 @@ describe('Autonomous Workflow', () => {
       const comments = generateComments();
       
       const analyzed = await Promise.all(
-        comments.map((c: Comment) => analyzeComment(c))
+        comments.map((c: Comment) => analyzeComment(workflowDispatcher, c))
       );
 
       expect(analyzed).toHaveLength(20);

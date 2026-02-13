@@ -1,86 +1,35 @@
-// AI SDK - Main entry point
-// Enhanced with ToolBuilder, ToolRegistry, and ToolDispatcher
+/**
+ * AI SDK - Main entry point
+ * 
+ * This is the primary entry point for the AI SDK.
+ * It re-exports all public APIs from the modular structure.
+ * 
+ * @example
+ * ```ts
+ * // Import tools and utilities
+ * import { ToolBuilder, ToolDispatcher, createDispatcher } from 'ai-sdk-tools';
+ * 
+ * // Create a dispatcher with all default tools
+ * const dispatcher = await createDispatcher();
+ * 
+ * // Use tools
+ * const result = await dispatcher.dispatch({
+ *   toolName: 'classification',
+ *   parameters: { text: 'Hello world', categories: ['greeting', 'statement'] }
+ * });
+ * ```
+ */
 
-// Re-export all utilities
+// Re-export everything from core
+export * from './core/index.ts';
+
+// Import for demo
 import { z } from 'zod';
-import { ToolBuilder, ToolDecorators, ToolFactory } from './utils/tool-builder.ts';
-import { ToolRegistry, getGlobalRegistry, setGlobalRegistry, createRegistry } from './utils/tool-registry.ts';
-import { ToolImporter, loadTools, importTools, registerTools, createSDKRegistry, preloadTools } from './utils/tool-importer.ts';
-import { ToolDispatcher } from './utils/tool-dispatcher.ts';
-
-// Re-export utilities
-export {
-  ToolBuilder,
-  ToolDecorators,
-  ToolFactory,
-  ToolRegistry,
-  getGlobalRegistry,
-  setGlobalRegistry,
-  createRegistry,
-  ToolImporter,
-  loadTools,
-  importTools,
-  registerTools,
-  createSDKRegistry,
-  preloadTools,
-  ToolDispatcher
-};
-
-// Re-export types
-export * from './types/index.ts';
-
-// Re-export tools (for backwards compatibility and easy access)
-export { conversationalTool } from './tools/conversational.ts';
-export { selectionTool } from './tools/selection.ts';
-export { classificationTool } from './tools/classification.ts';
-export { languageDetectionTool } from './tools/language-detection.ts';
-export { SelfReferenceTool } from './tools/self-reference.ts';
-export { queueTool } from './tools/queue.ts';
-export { groupManagerTool } from './tools/group-manager.ts';
-export { aiOrchestratorTool } from './tools/ai-orchestrator.ts';
-export { ttsTextEnhancerTool } from './tools/tts-enhancer.ts';
-export { ttsClassifierTool } from './tools/tts-classifier.ts';
-export { textCleanerTool } from './tools/text-cleaner.ts';
+import { ToolDispatcher, ToolBuilder, createDispatcher } from './core/index.ts';
 
 /**
- * Create a new ToolDispatcher with all default tools pre-loaded
+ * Demo function showing SDK capabilities
  */
-export async function createDispatcher(): Promise<ToolDispatcher> {
-  const dispatcher = new ToolDispatcher();
-  await dispatcher.loadDefaultTools();
-  return dispatcher;
-}
-
-/**
- * Create a new ToolRegistry with all default tools
- */
-export async function createRegistryWithDefaults(): Promise<ToolRegistry> {
-  return createSDKRegistry();
-}
-
-/**
- * Default dispatcher instance (lazy loaded)
- */
-let defaultDispatcher: ToolDispatcher | null = null;
-
-export function getDispatcher(): ToolDispatcher {
-  if (!defaultDispatcher) {
-    defaultDispatcher = new ToolDispatcher();
-  }
-  return defaultDispatcher;
-}
-
-/**
- * Get or create the default dispatcher with all tools loaded
- */
-export async function getLoadedDispatcher(): Promise<ToolDispatcher> {
-  if (!defaultDispatcher) {
-    defaultDispatcher = await createDispatcher();
-  }
-  return defaultDispatcher;
-}
-
-// Example usage
 async function demo() {
   console.log('🤖 AI SDK - Enhanced Tool System Demo');
   console.log('======================================\n');
