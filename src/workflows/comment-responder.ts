@@ -198,6 +198,81 @@ function createLongCatClient(config: CommentResponderConfig): LongCatClient | nu
     model: config.model || envConfig.model
   });
 }
+async function analyzeAndDecide(
+  message: CommentMessage,
+  config: CommentResponderConfig,
+  client: LongCatClient | null
+): Promise<{ analysis: CommentAnalysis; decision: CommentDecision }> {
+  if (!client) {
+    const analysis = fallbackAnalysis(message);
+    const decision = makeDecision(message, analysis, config);
+    return { analysis, decision };
+  }
+
+  // Single efficient AI call - model decides if it should respond
+  const systemPrompt = `Analyze the message. Output ONLY one of these JSON formats:
+
+To respond: {"r":1,"t":"type","l":"lang"}
+To NOT respond: {"r":0}
+
+"r" = respond (1=yes, 0=no)
+"t" = type: greeting|question|request|statement|complaint|feedback
+"l" = language code (en, es, pt, etc.)
+
+Respond 0 (no) when:
+- User explicitly says not to respond ("no respondas", "don't reply", etc.)
+- Message is a statement that doesn't need a reply
+- Content is casual/low priority
+
+Respond 1 (yes) when:
+- Direct question or request for help
+- Greeting that expects a response
+- High priority/urgent content`;
+
+  try {
+    const result = await generateText({
+      model: client.model(client.defaultModel) as Parameters<typeof generateText>[0]['model'],
+      system: systemPrompt,
+      prompt: message.content,
+      maxTokens: 30,
+      temperature: 0.2,
+    });
+
+    const jsonMatch = result.text.match(/\{[^}]+\}/);
+    if (jsonMatch) {
+      const parsed = JSON.parse(jsonMatch[0]);
+      const shouldRespond = parsed.r === 1;
+      
+      const analysis: CommentAnalysis = {
+        type: parsed.t || 'statement',
+        priority: shouldRespond ? 3 : 1,
+        language: parsed.l || 'en',
+        sentiment: 'neutral',
+        confidence: 0.9
+      };
+
+      const decision: CommentDecision = shouldRespond 
+        ? {
+            decision: 'respond_now',
+            reason: 'Model decided to respond',
+            confidence: 0.9
+          }
+        : {
+            decision: 'ignore',
+            reason: 'Model decided not to respond',
+            confidence: 0.9
+          };
+
+      return { analysis, decision };
+    }
+  } catch (error) {
+    // Fall through to fallback
+  }
+
+  const analysis = fallbackAnalysis(message);
+  const decision = makeDecision(message, analysis, config);
+  return { analysis, decision };
+}
 
 async function analyzeMessage(
   message: CommentMessage,
@@ -427,15 +502,12 @@ export class CommentResponder {
       }
     }
 
-    // Analyze
-    const analysis = await analyzeMessage(message, this.client);
+    // Combined analysis and decision in a single AI call (more efficient)
+    const { analysis, decision } = await analyzeAndDecide(message, this.config, this.client);
     
     if (this.config.onAnalysis) {
       await this.config.onAnalysis(message, analysis);
     }
-
-    // Decide
-    const decision = makeDecision(message, analysis, this.config);
     
     if (this.config.onDecision) {
       await this.config.onDecision(message, decision);

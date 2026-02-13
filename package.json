@@ -66,8 +66,9 @@
     "@vitest/ui": "^2.0.0"
   },
   "dependencies": {
-    "zod": "^3.23.0",
-    "ai": "latest"
+    "@huggingface/transformers": "^3.8.1",
+    "ai": "latest",
+    "zod": "^3.23.0"
   },
   "engines": {
     "node": ">=18.0.0",
