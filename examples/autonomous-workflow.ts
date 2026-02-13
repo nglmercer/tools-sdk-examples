@@ -28,9 +28,20 @@
 export * from './autonomous-workflow/index.ts';
 
 // Import for running the example
-import { run, createWorkflowDispatcher, runAutonomousWorkflow } from './autonomous-workflow/index.ts';
+import { run, createWorkflowDispatcher, runAutonomousWorkflow, runWithLongCat, runWithModel, LongCatModels } from './autonomous-workflow/index.ts';
 
 // Run if executed directly
 if (import.meta.main) {
-  run().catch(console.error);
+  // Check if LongCat API key is available for LLM-powered workflow
+  if (process.env.api_key) {
+    console.log('Running with LongCat LLM-powered analysis...\n');
+    runWithLongCat({
+      apiKey: process.env.api_key,
+      model: LongCatModels.FLASH_CHAT,
+      useLLM: true
+    }).catch(console.error);
+  } else {
+    console.log('Running with tool-based analysis...\n');
+    run().catch(console.error);
+  }
 }

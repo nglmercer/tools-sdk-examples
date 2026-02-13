@@ -2,6 +2,22 @@
  * Types and interfaces for the autonomous workflow
  */
 
+import type { LongCatModel } from '../../src/providers/longcat.ts';
+
+/**
+ * Configuration for LongCat provider in workflow
+ */
+export interface LongCatWorkflowConfig {
+  /** LongCat API key */
+  apiKey?: string;
+  /** LongCat base URL */
+  baseURL?: string;
+  /** Model to use */
+  model?: LongCatModel;
+  /** Whether to use LLM for analysis (requires API key) */
+  useLLM?: boolean;
+}
+
 /**
  * Basic Comment interface - all other properties derived from tools
  */
@@ -15,10 +31,15 @@ export interface Comment {
  * Derived properties from analysis tools
  */
 export interface CommentAnalysis {
-  type: 'question' | 'statement' | 'request' | 'greeting';
+  type: 'question' | 'statement' | 'request' | 'greeting' | 'complaint' | 'feedback';
   priority: number; // 1-5 scale
   language: string;
   confidence: number;
+  /** Optional AI reasoning from LongCat LLM analysis */
+  aiReasoning?: {
+    sentiment?: string;
+    priority?: string;
+  };
 }
 
 /**

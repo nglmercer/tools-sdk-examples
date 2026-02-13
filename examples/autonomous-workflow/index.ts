@@ -22,10 +22,12 @@ import {
 } from '../../src/index.ts';
 import { sentimentTool, priorityScorerTool } from './tools.ts';
 import { runAutonomousWorkflow, createInitialState, printSummary } from './workflow.ts';
-import { analyzeComment, analyzeComments } from './analysis.ts';
+import { analyzeComment, analyzeComments, analyzeCommentWithLLM } from './analysis.ts';
 import { makeDecision, getDecisionStats } from './decision.ts';
 import { processComment, processBatch, checkPendingComments } from './processing.ts';
 import { generateComments, randomDelay } from './data.ts';
+import { LongCatWorkflowConfig } from './types.ts';
+import { LongCatModels } from '../../src/providers/longcat.ts';
 
 // ============================================
 // SECTION: Registry and Dispatcher Setup
@@ -67,7 +69,7 @@ export function createWorkflowDispatcher(): ToolDispatcher {
 // ============================================
 
 /**
- * Run the autonomous workflow
+ * Run the autonomous workflow (tool-based analysis)
  */
 export async function run(): Promise<void> {
   const dispatcher = createWorkflowDispatcher();
@@ -79,6 +81,48 @@ export async function run(): Promise<void> {
  */
 export async function runWithDispatcher(dispatcher: ToolDispatcher): Promise<void> {
   await runAutonomousWorkflow(dispatcher);
+}
+
+/**
+ * Run the autonomous workflow with LongCat LLM-powered analysis
+ * 
+ * @param config - LongCat configuration (apiKey, model, etc.)
+ * 
+ * @example
+ * ```ts
+ * import { runWithLongCat, LongCatModels } from './autonomous-workflow/index.ts';
+ * 
+ * await runWithLongCat({
+ *   apiKey: process.env.LONGCAT_API_KEY,
+ *   model: LongCatModels.FLASH_CHAT,
+ *   useLLM: true
+ * });
+ * ```
+ */
+export async function runWithLongCat(config: LongCatWorkflowConfig): Promise<void> {
+  const dispatcher = createWorkflowDispatcher();
+  await runAutonomousWorkflow(dispatcher, {
+    ...config,
+    useLLM: true
+  });
+}
+
+/**
+ * Run the workflow with a specific LongCat model
+ * 
+ * @param model - The LongCat model to use
+ * @param apiKey - Optional API key (falls back to env)
+ */
+export async function runWithModel(
+  model: typeof LongCatModels[keyof typeof LongCatModels],
+  apiKey?: string
+): Promise<void> {
+  const dispatcher = createWorkflowDispatcher();
+  await runAutonomousWorkflow(dispatcher, {
+    apiKey: apiKey || process.env.api_key,
+    model,
+    useLLM: true
+  });
 }
 
 // ============================================
@@ -93,8 +137,12 @@ export {
   type WorkflowState,
   type WorkflowDecision,
   type SentimentResult,
-  type PriorityResult
+  type PriorityResult,
+  type LongCatWorkflowConfig
 } from './types.ts';
+
+// Re-export LongCat models
+export { LongCatModels } from '../../src/providers/longcat.ts';
 
 // Tools
 export {
@@ -113,7 +161,8 @@ export {
   analyzeCommentSentiment,
   analyzeCommentPriority,
   analyzeCommentType,
-  analyzeLanguage
+  analyzeLanguage,
+  analyzeCommentWithLLM
 } from './analysis.ts';
 
 // Decision functions
@@ -141,6 +190,17 @@ export {
   printSummary,
   runAutonomousWorkflow
 } from './workflow.ts';
+
+// LongCat AI-powered workflow
+export {
+  LongCatWorkflow,
+  createLongCatWorkflow,
+  runLongCatWorkflow,
+  createAISentimentTool,
+  createAIPriorityScorer,
+  createAIClassificationTool,
+  type LongCatWorkflowConfig as AIWorkflowConfig
+} from './longcat-workflow.ts';
 
 // Run if executed directly
 if (import.meta.main) {

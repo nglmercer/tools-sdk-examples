@@ -46,3 +46,10 @@ export {
   getLoadedDispatcher,
   resetDispatcher
 } from './factory.ts';
+
+// Re-export LongCat provider
+export {
+  createLongCat,
+  LongCatModels,
+  type LongCatModel
+} from '../providers/longcat.ts';
