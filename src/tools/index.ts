@@ -23,6 +23,18 @@ export { ttsTextEnhancerTool } from './tts-enhancer.js';
 export { ttsClassifierTool } from './tts-classifier.js';
 export { textCleanerTool } from './text-cleaner.js';
 
+// Semantic Memory tools
+export {
+  SemanticMemory,
+  createSemanticMemory,
+  createInitializedSemanticMemory,
+  calculateTextSimilarity,
+  findMostSimilar,
+  type MemoryEntry,
+  type MemorySearchResult,
+  type SemanticMemoryConfig,
+} from './semantic-memory.js';
+
 // Tool list for easy access
 export const TOOL_LIST = [
   'conversational',
@@ -35,7 +47,8 @@ export const TOOL_LIST = [
   'ai-orchestrator',
   'tts-enhancer',
   'tts-classifier',
-  'text-cleaner'
+  'text-cleaner',
+  'semantic-memory'
 ] as const;
 
 export type ToolName = typeof TOOL_LIST[number];

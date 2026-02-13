@@ -7,6 +7,7 @@
  * - Filters which comments to respond based on priority/type
  * - Emits responses via callback
  * - Uses LongCat AI by default for analysis and responses
+ * - Supports semantic memory for context-aware responses
  * 
  * @example
  * ```ts
@@ -17,7 +18,8 @@
  *     console.log(`Reply to ${response.originalMessage.author}: ${response.response}`);
  *   },
  *   minPriorityToRespond: 3,
- *   batchSize: 5
+ *   batchSize: 5,
+ *   enableMemory: true
  * });
  * 
  * // Submit messages
@@ -32,6 +34,7 @@
 import { createLongCat } from '../providers/longcat.js';
 import { envConfig } from '../utils/env-loader.js';
 import { generateText } from 'ai';
+import { SemanticMemory, createInitializedSemanticMemory, type MemorySearchResult } from '../tools/semantic-memory.js';
 
 // ============================================
 // Public Types
@@ -138,6 +141,20 @@ export interface CommentResponderConfig {
   /** LongCat API base URL (default: from env or 'https://api.longcat.chat/openai') */
   apiBase?: string;
 
+  // ===== Semantic Memory Configuration =====
+  
+  /** Enable semantic memory for context-aware responses (default: false) */
+  enableMemory?: boolean;
+  
+  /** Maximum memory entries to store (default: 1000) */
+  memoryMaxEntries?: number;
+  
+  /** Minimum similarity threshold for memory search (default: 0.5) */
+  memorySimilarityThreshold?: number;
+  
+  /** Maximum context results from memory (default: 3) */
+  memoryMaxContextResults?: number;
+
   // ===== Callbacks =====
   
   /** Called when a response is ready */
@@ -234,7 +251,6 @@ Respond 1 (yes) when:
       model: client.model(client.defaultModel) as Parameters<typeof generateText>[0]['model'],
       system: systemPrompt,
       prompt: message.content,
-      maxTokens: 30,
       temperature: 0.2,
     });
 
@@ -305,7 +321,6 @@ Priority rules:
       model: client.model(client.defaultModel) as Parameters<typeof generateText>[0]['model'],
       system: systemPrompt,
       prompt: message.content,
-      maxTokens: 100,
       temperature: 0.3,
     });
 
@@ -422,7 +437,9 @@ function makeDecision(
 async function generateResponse(
   message: CommentMessage,
   analysis: CommentAnalysis,
-  client: LongCatClient | null
+  client: LongCatClient | null,
+  memory: SemanticMemory | null = null,
+  maxContextResults: number = 3
 ): Promise<{ response: string; language: string }> {
   if (!client) {
     return {
@@ -431,19 +448,37 @@ async function generateResponse(
     };
   }
 
+  // Get relevant context from memory if available
+  let memoryContext = '';
+  if (memory && memory.ready) {
+    try {
+      const relevantMemories = await memory.findRelevant(message.content, {
+        maxResults: maxContextResults,
+      });
+      
+      if (relevantMemories.length > 0) {
+        const contextLines = relevantMemories.map(m => 
+          `[${m.entry.role}]: ${m.entry.content}`
+        );
+        memoryContext = `\n\nRelevant past conversation:\n${contextLines.join('\n')}`;
+      }
+    } catch (error) {
+      // Ignore memory errors, continue without context
+    }
+  }
+
   const systemPrompt = `You are a helpful, friendly assistant. Respond concisely and naturally.
 Your response will be spoken via text-to-speech, so:
 - Keep it conversational and natural
 - Avoid bullet points or special formatting
 - Stay under 100 words
-- Respond in the same language as the user`;
+- Respond in the same language as the user${memoryContext}`;
 
   try {
     const result = await generateText({
       model: client.model(client.defaultModel) as Parameters<typeof generateText>[0]['model'],
       system: systemPrompt,
       prompt: message.content,
-      maxTokens: 200,
       temperature: 0.7,
     });
 
@@ -476,6 +511,8 @@ export class CommentResponder {
   private batchTimer: ReturnType<typeof setTimeout> | null = null;
   private isProcessing = false;
   private listeners: Set<CommentMessageListener> = new Set();
+  private memory: SemanticMemory | null = null;
+  private memoryInitPromise: Promise<void> | null = null;
 
   constructor(config: CommentResponderConfig = {}) {
     this.config = {
@@ -483,16 +520,62 @@ export class CommentResponder {
       batchTimeout: 5000,
       maxPendingSize: 10,
       minPriorityToRespond: 3,
+      enableMemory: false,
+      memoryMaxEntries: 1000,
+      memorySimilarityThreshold: 0.5,
+      memoryMaxContextResults: 3,
       ...config
     };
 
     this.client = createLongCatClient(this.config);
+    
+    // Initialize memory if enabled
+    if (this.config.enableMemory) {
+      this.memoryInitPromise = this.initializeMemory();
+    }
+  }
+
+  /**
+   * Initialize semantic memory asynchronously
+   */
+  private async initializeMemory(): Promise<void> {
+    try {
+      this.memory = await createInitializedSemanticMemory({
+        maxEntries: this.config.memoryMaxEntries,
+        similarityThreshold: this.config.memorySimilarityThreshold,
+      });
+    } catch (error) {
+      console.warn('Failed to initialize semantic memory:', error);
+      this.memory = null;
+    }
+  }
+
+  /**
+   * Wait for memory to be ready
+   */
+  async waitForMemory(): Promise<boolean> {
+    if (this.memoryInitPromise) {
+      await this.memoryInitPromise;
+    }
+    return this.memory?.ready ?? false;
+  }
+
+  /**
+   * Get memory instance (for advanced usage)
+   */
+  getMemory(): SemanticMemory | null {
+    return this.memory;
   }
 
   /**
    * Submit a message for processing
    */
   async submit(message: CommentMessage): Promise<void> {
+    // Wait for memory to be ready if enabled
+    if (this.memoryInitPromise) {
+      await this.memoryInitPromise;
+    }
+
     // Notify listeners
     for (const listener of this.listeners) {
       try {
@@ -500,6 +583,15 @@ export class CommentResponder {
       } catch {
         // Ignore listener errors
       }
+    }
+
+    // Store user message in memory
+    if (this.memory) {
+      await this.memory.add('user', message.content, {
+        messageId: message.id,
+        author: message.author,
+        timestamp: message.timestamp,
+      });
     }
 
     // Combined analysis and decision in a single AI call (more efficient)
@@ -592,7 +684,21 @@ export class CommentResponder {
     decision: CommentDecision
   ): Promise<void> {
     try {
-      const { response, language } = await generateResponse(message, analysis, this.client);
+      const { response, language } = await generateResponse(
+        message, 
+        analysis, 
+        this.client, 
+        this.memory,
+        this.config.memoryMaxContextResults
+      );
+
+      // Store assistant response in memory
+      if (this.memory) {
+        await this.memory.add('assistant', response, {
+          messageId: message.id,
+          originalMessage: message.content,
+        });
+      }
 
       const output: CommentResponse = {
         id: `resp_${message.id}_${Date.now()}`,
@@ -664,7 +770,21 @@ export class CommentResponder {
 
     for (const { message, analysis, decision } of batch) {
       try {
-        const { response, language } = await generateResponse(message, analysis, this.client);
+        const { response, language } = await generateResponse(
+          message, 
+          analysis, 
+          this.client,
+          this.memory,
+          this.config.memoryMaxContextResults
+        );
+
+        // Store assistant response in memory
+        if (this.memory) {
+          await this.memory.add('assistant', response, {
+            messageId: message.id,
+            originalMessage: message.content,
+          });
+        }
 
         const output: CommentResponse = {
           id: `resp_${message.id}_${Date.now()}`,
